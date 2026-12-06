@@ -1,4 +1,4 @@
-# Gladiador Hub Life — Saúde & Força
+# Gladiador Hub Life
 
 Site: https://hmisalesdesigner.github.io/Gladiador-Hub-Life/
 

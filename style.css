@@ -11,7 +11,7 @@ button.sec, nav button { background:transparent; border:1px solid #333b46; color
 nav { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
 nav button.ativa { background:var(--acc); border-color:var(--acc); }
 .aba { background:var(--card); padding:16px; border-radius:10px; }
-.grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; align-items:end; margin-bottom:12px; }
+.grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; align-items:end; margin-bottom:12px; }
 .larga { grid-column:1/-1; }
 label { display:flex; flex-direction:column; font-size:.85rem; color:var(--mut); gap:4px; }
 input, select, textarea { background:#0d1014; color:var(--txt); border:1px solid #333b46; border-radius:6px; padding:7px; font:inherit; }
