@@ -393,45 +393,73 @@ const GRUPOS = {
   triceps: { nome: "Tríceps", medidas: ["bracoD", "bracoE"], kw: ["tríceps", "triceps", "testa", "mergulho", "paralela", "francês", "frances", "coice", "pulley", "diamante"] },
   antebraco: { nome: "Antebraço", medidas: ["antebraco"], kw: ["punho", "antebraço", "antebraco", "farmer"] },
   abdomen: { nome: "Abdômen", medidas: ["cintura"], kw: ["abdominal", "abdômen", "abdomen", "prancha", "crunch", "dead bug", "core", "elevação de pernas", "mountain climber"] },
+  obliquos: { nome: "Oblíquos", medidas: ["cintura"], kw: ["oblíquo", "obliquo", "russian twist", "prancha lateral", "rotação de tronco", "rotacao de tronco", "lenhador", "bicicleta", "mountain climber"] },
+  quadriceps: { nome: "Quadríceps", medidas: ["coxaD", "coxaE"], kw: ["agachamento", "leg press", "extensora", "afundo", "búlgaro", "bulgaro", "hack", "passada", "cadeirinha", "burpee"] },
+  adutores: { nome: "Adutores", medidas: ["coxaD", "coxaE"], kw: ["adutor", "adução", "aducao", "sumô", "sumo", "copenhagen"] },
+  panturrilha: { nome: "Panturrilhas", medidas: ["panturrilha"], kw: ["panturrilha", "gêmeos", "gemeos", "calf"] },
   trapezio: { nome: "Trapézio", medidas: ["pescoco"], kw: ["encolhimento", "trapézio", "trapezio", "face pull", "remada alta"] },
-  costas: { nome: "Costas", medidas: [], kw: ["remada", "puxada", "barra fixa", "pulldown", "pull-up", "serrote", "dorsal", "pullover"] },
+  dorsais: { nome: "Dorsais", medidas: [], kw: ["puxada", "barra fixa", "pulldown", "pull-up", "pullover", "dorsal", "remada"] },
+  romboides: { nome: "Romboides", medidas: [], kw: ["romboide", "remada", "serrote", "crucifixo inverso", "face pull", "retração escapular", "retracao escapular"] },
   lombar: { nome: "Lombar", medidas: [], kw: ["lombar", "hiperextensão", "hiperextensao", "superman", "good morning", "terra"] },
   gluteos: { nome: "Glúteos", medidas: ["quadril"], kw: ["glúteo", "gluteo", "hip thrust", "ponte", "elevação pélvica", "elevacao pelvica", "abdução", "abducao", "sumô", "sumo", "búlgaro", "bulgaro"] },
-  quadriceps: { nome: "Quadríceps", medidas: ["coxaD", "coxaE"], kw: ["agachamento", "leg press", "extensora", "afundo", "búlgaro", "bulgaro", "hack", "passada", "cadeirinha", "burpee"] },
-  posteriores: { nome: "Posteriores", medidas: ["coxaD", "coxaE"], kw: ["stiff", "flexora", "terra", "nordic", "good morning"] },
-  panturrilha: { nome: "Panturrilha", medidas: ["panturrilha"], kw: ["panturrilha", "gêmeos", "gemeos", "calf"] },
+  posteriores: { nome: "Posterior de coxa", medidas: ["coxaD", "coxaE"], kw: ["stiff", "flexora", "terra", "nordic", "good morning"] },
 };
+const ALIAS_GRUPO = { costas: "dorsais" }; // registros antigos
 const gruposDoTexto = (t) => { t = String(t || "").toLowerCase(); return Object.keys(GRUPOS).filter((g) => GRUPOS[g].kw.some((k) => t.includes(k))); };
-const gruposDaCarga = (c) => (c.grupo ? [c.grupo] : gruposDoTexto(c.exercicio));
+const gruposDaCarga = (c) => (c.grupo ? [ALIAS_GRUPO[c.grupo] || c.grupo].filter((g) => GRUPOS[g]) : gruposDoTexto(c.exercicio));
 $("#sel-grupo").innerHTML = '<option value="">Automático</option>' + Object.entries(GRUPOS).map(([k, g]) => `<option value="${k}">${g.nome}</option>`).join("");
 
-// Formas (frente em x 0–200, costas deslocadas +220)
-const E = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
-const P = (d) => `<path d="${d}"`;
-const R = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`;
-const DECO = [E(100, 32, 19, 22), R(91, 52, 18, 14, 5), E(40, 220, 8, 12), E(160, 220, 8, 12), E(82, 392, 13, 8), E(118, 392, 13, 8), R(80, 192, 40, 20, 9)];
+// Áreas clicáveis sobre a ilustração (coordenadas em px da imagem original 1376×768).
+// Cada forma é descrita só do lado esquerdo e espelhada no eixo do corpo.
+const MAPA_IMG = { src: "assets/mapa-muscular.jpg", sil: "assets/mapa-silhueta.png", x: 330, y: 15, w: 720, h: 740 };
+const EIXO = { frente: 505, costas: 870 };
+const el = (g, cx, cy, rx, ry, rot = 0) => ({ g, t: "e", cx, cy, rx, ry, rot });
+const pg = (g, ...p) => ({ g, t: "p", p });
 const FRENTE = [
-  ["ombros", E(63, 88, 16, 14)], ["ombros", E(137, 88, 16, 14)],
-  ["peito", P("M99 76 Q80 72 75 90 Q74 116 99 120 Z")], ["peito", P("M101 76 Q120 72 125 90 Q126 116 101 120 Z")],
-  ["biceps", E(55, 128, 10, 22)], ["biceps", E(145, 128, 10, 22)],
-  ["antebraco", E(47, 179, 9, 27)], ["antebraco", E(153, 179, 9, 27)],
-  ["abdomen", R(83, 122, 34, 70, 10)],
-  ["quadriceps", E(85, 254, 15, 44)], ["quadriceps", E(115, 254, 15, 44)],
-  ["panturrilha", E(83, 342, 10, 34)], ["panturrilha", E(117, 342, 10, 34)],
+  el("ombros", 428, 183, 21, 31, 22),
+  pg("peito", 504, 160, 472, 154, 449, 164, 440, 188, 451, 213, 476, 222, 504, 216),
+  el("biceps", 417, 240, 14, 36, 14),
+  el("antebraco", 394, 323, 15, 44, 24),
+  pg("obliquos", 475, 226, 455, 220, 446, 252, 451, 300, 463, 330, 477, 330),
+  pg("quadriceps", 434, 468, 483, 468, 482, 510, 471, 536, 449, 537, 437, 512),
+  pg("adutores", 485, 468, 499, 468, 498, 496, 488, 514),
+  pg("panturrilha", 441, 547, 477, 547, 475, 602, 467, 658, 451, 658, 440, 602),
 ];
+const FRENTE_MEIO = [{ g: "abdomen", t: "r", x: 478, y: 226, w: 54, h: 104, r: 14 }];
 const COSTAS = [
-  ["trapezio", P("M100 56 L124 80 L100 114 L76 80 Z")],
-  ["ombros", E(63, 88, 16, 14)], ["ombros", E(137, 88, 16, 14)],
-  ["costas", P("M98 116 L77 86 Q69 104 74 132 Q80 160 98 170 Z")], ["costas", P("M102 116 L123 86 Q131 104 126 132 Q120 160 102 170 Z")],
-  ["triceps", E(55, 128, 10, 22)], ["triceps", E(145, 128, 10, 22)],
-  ["antebraco", E(47, 179, 9, 27)], ["antebraco", E(153, 179, 9, 27)],
-  ["lombar", R(86, 171, 28, 24, 7)],
-  ["gluteos", E(88, 216, 14, 17)], ["gluteos", E(112, 216, 14, 17)],
-  ["posteriores", E(86, 272, 14, 38)], ["posteriores", E(114, 272, 14, 38)],
-  ["panturrilha", E(84, 346, 11, 32)], ["panturrilha", E(116, 346, 11, 32)],
+  el("ombros", 795, 184, 21, 30, 22),
+  el("triceps", 779, 240, 14, 36, 14),
+  el("antebraco", 757, 322, 15, 44, 24),
+  pg("dorsais", 812, 192, 805, 230, 815, 275, 840, 318, 852, 300, 861, 262, 850, 232, 836, 212),
+  pg("romboides", 867, 160, 851, 163, 841, 185, 849, 212, 867, 224),
+  el("gluteos", 838, 398, 29, 30, -8),
+  pg("posteriores", 809, 468, 864, 468, 862, 505, 852, 535, 821, 535, 811, 505),
+  el("panturrilha", 830, 580, 24, 46),
 ];
+const COSTAS_MEIO = [
+  pg("trapezio", 856, 95, 884, 95, 890, 125, 932, 148, 905, 158, 885, 200, 875, 262, 865, 262, 855, 200, 835, 158, 808, 148, 850, 125),
+  pg("lombar", 855, 270, 885, 270, 898, 326, 842, 326),
+];
+const espelha = (f, c) => f.t === "e" ? { ...f, cx: 2 * c - f.cx, rot: -f.rot }
+  : { ...f, p: f.p.map((v, i) => (i % 2 ? v : 2 * c - v)) };
+const AREAS = [
+  ...FRENTE_MEIO, ...FRENTE, ...FRENTE.map((f) => espelha(f, EIXO.frente)),
+  ...COSTAS_MEIO, ...COSTAS.map((f) => espelha(f, EIXO.costas)), ...COSTAS,
+];
+// romboides por cima do trapézio
+AREAS.sort((a, b) => (a.g === "romboides") - (b.g === "romboides"));
+function svgForma(f, attrs) {
+  if (f.t === "e") return `<ellipse cx="${f.cx}" cy="${f.cy}" rx="${f.rx}" ry="${f.ry}" transform="rotate(${f.rot} ${f.cx} ${f.cy})" ${attrs}/>`;
+  if (f.t === "r") return `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="${f.r}" ${attrs}/>`;
+  return `<polygon points="${f.p.join(" ")}" ${attrs}/>`;
+}
 let grupoSel = null;
-const corDias = (d) => (d == null ? "rgba(138,164,200,.25)" : d <= 3 ? "#2563eb" : d <= 7 ? "#60a5fa" : d <= 14 ? "#facc15" : "#ef4444");
+const FAIXAS = [
+  { max: 3, cor: "#2563eb", txt: "até 3d" }, { max: 7, cor: "#38bdf8", txt: "4–7d" },
+  { max: 14, cor: "#facc15", txt: "8–14d" }, { max: Infinity, cor: "#ef4444", txt: "15d+" },
+];
+const SEM_COR = "rgba(138,164,200,.35)";
+const corDias = (d) => (d == null ? SEM_COR : FAIXAS.find((f) => d <= f.max).cor);
 
 function estadoGrupos() {
   const est = {};
@@ -451,19 +479,36 @@ function estadoGrupos() {
 
 function renderCorpo() {
   const est = estadoGrupos();
-  const forma = ([g, f], i) => `${f} class="musc ${g === grupoSel ? "sel" : ""}" data-grupo="${g}" fill="${corDias(est[g].dias)}" fill-opacity=".85"><title>${GRUPOS[g].nome}</title></${f.startsWith("<path") ? "path" : f.startsWith("<rect") ? "rect" : "ellipse"}>`;
-  const deco = DECO.map((d) => `${d} class="deco"/>`).join("");
+  const { src, sil, x, y, w, h } = MAPA_IMG;
+  const formas = AREAS.map((f) => {
+    const d = est[f.g].dias;
+    return svgForma(f, `mask="url(#sil-corpo)" class="musc ${d == null ? "vazio" : ""} ${f.g === grupoSel ? "sel" : ""}" data-grupo="${f.g}" style="--c:${corDias(d)}"`);
+  }).join("");
+  const sel = grupoSel ? AREAS.filter((f) => f.g === grupoSel).map((f) => svgForma(f, 'class="contorno"')).join("") : "";
+  $("#corpo").setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
   $("#corpo").innerHTML = `
-    <g transform="translate(10,10)">${deco}${FRENTE.map(forma).join("")}<text class="lado" x="100" y="412">FRENTE</text></g>
-    <g transform="translate(230,10)">${deco}${COSTAS.map(forma).join("")}<text class="lado" x="100" y="412">COSTAS</text></g>`;
+    <defs><mask id="sil-corpo" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}">
+      <image href="${sil}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/></mask></defs>
+    <image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>
+    <g class="tinta">${formas}</g><g class="realce">${sel}</g>
+    <text class="lado" x="${EIXO.frente}" y="${y + h - 8}">FRENTE</text><text class="lado" x="${EIXO.costas}" y="${y + h - 8}">COSTAS</text>`;
+  // tooltip nativo por grupo
+  $("#corpo").querySelectorAll(".musc").forEach((n) => n.insertAdjacentHTML("afterbegin", `<title>${GRUPOS[n.dataset.grupo].nome}</title>`));
+  // legenda com contagem
+  const cont = FAIXAS.map((f, i) => Object.values(est).filter((e) => e.dias != null && e.dias <= f.max && (i === 0 || e.dias > FAIXAS[i - 1].max)).length);
+  const sem = Object.values(est).filter((e) => e.dias == null).length;
+  $("#legenda-musc").innerHTML = FAIXAS.map((f, i) => `<span><i style="background:${f.cor}"></i>${f.txt}<b>${cont[i]}</b></span>`).join("") +
+    `<span><i style="background:${SEM_COR}"></i>sem registro<b>${sem}</b></span>`;
+  const emDia = cont[0] + cont[1], total = Object.keys(GRUPOS).length;
+  $("#resumo-musc").innerHTML = `<b>${emDia}</b>/${total} em dia`;
   // painel lateral
   const box = $("#info-musculo");
   if (!grupoSel) {
     const ordem = Object.keys(GRUPOS).sort((a, b) => (est[b].dias ?? 999) - (est[a].dias ?? 999));
-    const atrasados = ordem.filter((g) => est[g].dias == null || est[g].dias > 7).slice(0, 5);
+    const atrasados = ordem.filter((g) => est[g].dias == null || est[g].dias > 7).slice(0, 6);
     box.innerHTML = `<span class="rot">Prioridades de treino</span><h3>Músculos esperando por você</h3>
-      <ul>${atrasados.map((g) => `<li><a href="#" data-ir="${g}" style="color:${corDias(est[g].dias) === "rgba(138,164,200,.25)" ? "var(--mut)" : corDias(est[g].dias)}">${GRUPOS[g].nome}</a> <span>${est[g].dias == null ? "sem registro" : est[g].dias + " dias"}</span></li>`).join("") || "<li>Tudo em dia! 💪</li>"}</ul>
-      <p class="nota">Os músculos são ligados aos exercícios pelo nome (ex.: "supino" → peito). Em Força você pode escolher o grupo manualmente.</p>`;
+      <ul class="lista-musc">${atrasados.map((g) => `<li><a href="#" data-ir="${g}"><i style="background:${corDias(est[g].dias)}"></i>${GRUPOS[g].nome}</a> <span>${est[g].dias == null ? "sem registro" : est[g].dias + " dias"}</span></li>`).join("") || "<li>Tudo em dia! 💪</li>"}</ul>
+      <p class="nota">Clique num músculo do mapa para ver medidas e cargas. Os exercícios são ligados aos músculos pelo nome (ex.: "supino" → peito); em Força dá para escolher o grupo manualmente.</p>`;
     return;
   }
   const g = GRUPOS[grupoSel], e = est[grupoSel];

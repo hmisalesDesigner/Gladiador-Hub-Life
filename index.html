@@ -61,14 +61,13 @@
       <!-- VISÃO GERAL -->
       <section class="aba" id="aba-geral">
         <div class="hub" id="hub-corpo">
-          <div class="corpo-box">
-            <div class="corpo-topo"><span class="rot">Mapa muscular</span><span class="nota">Toque num músculo</span></div>
-            <svg id="corpo" viewBox="0 0 440 432" role="img" aria-label="Mapa do corpo com grupos musculares"></svg>
-            <div class="legenda">
-              <span><i style="background:#2563eb"></i>até 3 dias</span><span><i style="background:#60a5fa"></i>4 a 7 dias</span>
-              <span><i style="background:#facc15"></i>8 a 14 dias</span><span><i style="background:#ef4444"></i>15+ dias</span>
-              <span><i style="background:rgba(138,164,200,.25)"></i>sem registro</span>
+          <div class="corpo-box mapa-box">
+            <div class="mapa-topo">
+              <div><span class="rot">Mapa muscular</span><h3>Dias desde o último treino</h3></div>
+              <span id="resumo-musc" class="chip-resumo"></span>
             </div>
+            <svg id="corpo" viewBox="330 15 720 740" role="img" aria-label="Mapa do corpo com grupos musculares, frente e costas"></svg>
+            <div id="legenda-musc" class="legenda legenda-pills"></div>
           </div>
           <div id="info-musculo" class="info-musculo"></div>
         </div>

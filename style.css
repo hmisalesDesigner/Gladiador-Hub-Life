@@ -225,3 +225,37 @@ button.perigo { color: var(--vermelho); border-color: rgba(239,68,68,.5); }
 .grande-btn { padding: 12px 18px; font-size: 1rem; align-self: flex-start; }
 @media (max-width: 860px) { .grande-btn { align-self: stretch; } }
 [hidden] { display: none !important; }
+
+/* Mapa muscular com ilustração (v6) */
+.mapa-box { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px;
+  background: #03142a; }
+.mapa-box::after { display: none; }
+.mapa-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.mapa-topo h3 { margin: 2px 0 0; font-size: 1.15rem; font-weight: 700; letter-spacing: .2px; }
+.chip-resumo { white-space: nowrap; font-size: .82rem; color: var(--mut); padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(96,165,250,.35); background: rgba(37,99,235,.12); }
+.chip-resumo b { color: var(--txt); font-size: 1rem; }
+#corpo { border-radius: 12px; }
+#corpo .musc { fill: var(--c); fill-opacity: .7; mix-blend-mode: hard-light; stroke: none; filter: none; cursor: pointer;
+  transition: fill-opacity .2s; pointer-events: all; }
+#corpo .musc.vazio { fill-opacity: 0; }
+#corpo .musc:hover { fill-opacity: .9; mix-blend-mode: hard-light; filter: none; }
+#corpo .musc.vazio:hover { fill: #93c5fd; fill-opacity: .35; }
+#corpo .contorno { fill: none; stroke: var(--amarelo); stroke-width: 2.5; stroke-dasharray: 6 4; pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(250,204,21,.9)); }
+#corpo .lado { fill: #8aa4c8; font-size: 13px; letter-spacing: 4px; text-anchor: middle; font-weight: 600; }
+.legenda-pills { gap: 8px; margin: 0; justify-content: center; }
+.legenda-pills span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  background: rgba(15,32,58,.8); border: 1px solid var(--borda); font-size: .76rem; }
+.legenda-pills i { margin: 0; width: 9px; height: 9px; border-radius: 50%; }
+.legenda-pills b { color: var(--txt); margin-left: 2px; }
+.lista-musc { list-style: none; padding-left: 0 !important; display: flex; flex-direction: column; gap: 6px; }
+.lista-musc li { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 10px;
+  background: rgba(15,32,58,.6); border: 1px solid var(--borda); margin: 0 !important; }
+.lista-musc a { color: var(--txt); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.lista-musc a i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.lista-musc a:hover { color: var(--azul2); }
+@media (min-width: 861px) { #hub-corpo { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); } }
+#corpo .musc[data-grupo="gluteos"] { fill-opacity: .45; }
+.legenda-pills { flex-wrap: wrap; gap: 6px; }
+.legenda-pills span { padding: 4px 9px; font-size: .72rem; }
