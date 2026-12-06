@@ -30,7 +30,10 @@
         <button data-aba="perfil" class="ativa">Perfil</button>
         <button data-aba="medidas">Medidas</button>
         <button data-aba="cargas">Força</button>
+        <button data-aba="casa">Em casa</button>
+        <button data-aba="sono">Sono</button>
         <button data-aba="exames">Exames</button>
+        <button data-aba="bucal">Saúde bucal</button>
         <button data-aba="backup">Backup</button>
       </nav>
 
@@ -99,7 +102,11 @@
 
       <!-- EXAMES -->
       <section class="aba" id="aba-exames" hidden>
-        <h2>Exames</h2>
+        <h2>Painel de exames de sangue</h2>
+        <p class="nota">Último resultado de cada item, comparado com a referência e com o exame anterior.</p>
+        <table id="painel-sangue"></table>
+
+        <h2>Registrar exame</h2>
         <form id="form-exame">
           <div class="grade">
             <label>Data <input type="date" name="data" required></label>
@@ -107,7 +114,9 @@
             <label>Laboratório <input name="laboratorio"></label>
           </div>
           <table id="tab-itens-exame"><thead><tr><th>Item</th><th>Valor</th><th>Unidade</th><th>Ref. mín</th><th>Ref. máx</th><th></th></tr></thead><tbody></tbody></table>
-          <button type="button" id="btn-add-item">+ Item</button>
+          <button type="button" id="btn-add-item" class="sec">+ Item</button>
+          <button type="button" id="btn-preset-sangue" class="sec">Preencher itens do exame de sangue</button>
+          <p class="nota">Referências pré-preenchidas são valores típicos para adultos; confira e use as do seu laudo. Itens sem valor são ignorados.</p>
           <label class="larga">Observações <input name="obs"></label>
           <button type="submit">Salvar exame</button>
         </form>
@@ -115,6 +124,70 @@
         <label>Evolução do item: <select id="sel-item-exame"></select></label>
         <canvas id="graf-exames"></canvas>
         <div id="lista-exames"></div>
+      </section>
+
+      <!-- TREINOS EM CASA -->
+      <section class="aba" id="aba-casa" hidden>
+        <h2>Treinos em casa</h2>
+        <form id="form-casa" class="grade">
+          <label>Data <input type="date" name="data" required></label>
+          <label>Rotina <select name="rotina" id="sel-rotina"></select></label>
+          <label>Duração (min) <input type="number" name="duracao" required></label>
+          <label>Esforço (RPE 1-10) <input type="number" min="1" max="10" name="rpe"></label>
+          <label class="larga">Exercícios feitos <textarea name="exercicios" rows="6"></textarea></label>
+          <label class="larga">Observações <input name="obs"></label>
+          <button type="submit">Registrar treino</button>
+        </form>
+        <div id="resumo-casa" class="cards"></div>
+        <canvas id="graf-casa"></canvas>
+        <table id="tab-casa"></table>
+      </section>
+
+      <!-- SONO -->
+      <section class="aba" id="aba-sono" hidden>
+        <h2>Sono</h2>
+        <form id="form-sono" class="grade">
+          <label>Data (ao acordar) <input type="date" name="data" required></label>
+          <label>Dormiu às <input type="time" name="dormir" required></label>
+          <label>Acordou às <input type="time" name="acordar" required></label>
+          <label>Qualidade
+            <select name="qualidade"><option value="5">5 · Ótima</option><option value="4">4 · Boa</option><option value="3" selected>3 · Regular</option><option value="2">2 · Ruim</option><option value="1">1 · Péssima</option></select></label>
+          <label>Despertares <input type="number" min="0" name="despertares"></label>
+          <label class="larga">Observações <input name="obs" placeholder="cafeína, treino tarde, tela..."></label>
+          <button type="submit">Registrar noite</button>
+        </form>
+        <div id="resumo-sono" class="cards"></div>
+        <canvas id="graf-sono"></canvas>
+        <table id="tab-sono"></table>
+      </section>
+
+      <!-- SAÚDE BUCAL -->
+      <section class="aba" id="aba-bucal" hidden>
+        <h2>Saúde bucal</h2>
+        <div class="info-bucal">
+          <svg viewBox="0 0 120 140" class="dente" aria-hidden="true">
+            <path d="M20 30 C20 5 50 5 60 18 C70 5 100 5 100 30 C100 60 92 70 88 100 C85 125 75 135 70 110 C66 92 54 92 50 110 C45 135 35 125 32 100 C28 70 20 60 20 30Z" fill="#f4f6f8" stroke="#3fb27f" stroke-width="4"/>
+            <path d="M38 30 q10 -10 20 0" stroke="#3fb27f" stroke-width="3" fill="none"/>
+          </svg>
+          <div class="cards">
+            <div class="card"><b>3x ao dia</b><span>Escovação de 2 minutos, inclusive antes de dormir</span></div>
+            <div class="card"><b>1x ao dia</b><span>Fio dental entre todos os dentes</span></div>
+            <div class="card"><b>1.000–1.500 ppm</b><span>Flúor no creme dental</span></div>
+            <div class="card"><b>A cada 6 meses</b><span>Consulta e limpeza com o dentista</span></div>
+            <div class="card"><b>A cada 3 meses</b><span>Troca da escova, ou antes se as cerdas abrirem</span></div>
+            <div class="card"><b>Menos açúcar</b><span>Evite beliscar doces e bebidas açucaradas entre refeições</span></div>
+          </div>
+        </div>
+        <div id="resumo-bucal" class="cards"></div>
+        <form id="form-bucal" class="grade">
+          <label>Data <input type="date" name="data" required></label>
+          <label>Procedimento
+            <select name="procedimento"><option>Consulta/limpeza</option><option>Restauração</option><option>Canal</option><option>Extração</option><option>Clareamento</option><option>Ortodontia</option><option>Troca de escova</option><option>Outro</option></select></label>
+          <label>Profissional <input name="profissional"></label>
+          <label class="larga">Observações <input name="obs" placeholder="dente, achados, recomendações..."></label>
+          <button type="submit">Registrar</button>
+        </form>
+        <table id="tab-bucal"></table>
       </section>
 
       <!-- BACKUP -->

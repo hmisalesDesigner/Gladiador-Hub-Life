@@ -10,7 +10,7 @@ let ids = { pasta: null, backups: null, arquivo: null };
 let dados = null;
 const graficos = {};
 
-const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [] });
+const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [], sono: [], treinosCasa: [], bucal: [] });
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -36,7 +36,10 @@ window.addEventListener("load", () => {
   };
   iniciar();
 });
-$("#btn-login").onclick = () => tokenClient?.requestAccessToken();
+$("#btn-login").onclick = () => {
+  if (CFG.CLIENT_ID.includes("COLE_AQUI")) return alert("Falta configurar o Client ID do Google em config.js (veja o README).");
+  tokenClient?.requestAccessToken();
+};
 $("#btn-logout").onclick = () => {
   if (token) google.accounts.oauth2.revoke(token, () => {});
   token = null; dados = null; ids = { pasta: null, backups: null, arquivo: null };
@@ -140,17 +143,18 @@ $("#inp-importar").onchange = async (e) => {
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativa", x === b));
   document.querySelectorAll(".aba").forEach((s) => (s.hidden = s.id !== "aba-" + b.dataset.aba));
+  renderTudo(); // redesenha os gráficos com a aba visível
 }));
 
 const formObj = (f) => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, f.elements[k].type === "number" && v !== "" ? Number(v) : v]));
 const porData = (a) => [...a].sort((x, y) => x.data.localeCompare(y.data));
 
-function grafico(id, rotulo, pontos, extras = []) {
+function grafico(id, rotulo, pontos, extras = [], tipo = "line", escalasExtra = {}) {
   graficos[id]?.destroy();
   graficos[id] = new Chart(document.getElementById(id), {
-    type: "line",
+    type: tipo,
     data: { labels: pontos.map((p) => p.x), datasets: [{ label: rotulo, data: pontos.map((p) => p.y), borderColor: "#e4572e", backgroundColor: "#e4572e", tension: 0.25 }, ...extras] },
-    options: { plugins: { legend: { labels: { color: "#e8ecf1" } } }, scales: { x: { ticks: { color: "#8a94a3" } }, y: { ticks: { color: "#8a94a3" } } } },
+    options: { plugins: { legend: { labels: { color: "#e8ecf1" } } }, scales: { x: { ticks: { color: "#8a94a3" } }, y: { ticks: { color: "#8a94a3" } }, ...escalasExtra } },
   });
 }
 function idade(n) {
@@ -189,7 +193,7 @@ const rm1 = (c) => +(c.carga * (1 + c.reps / 30)).toFixed(1); // fórmula de Epl
 // ---------- Exames ----------
 function linhaItem(it = {}) {
   const tr = document.createElement("tr");
-  tr.innerHTML = `<td><input name="nome" list="lista-itens" value="${esc(it.nome)}" required></td><td><input name="valor" value="${esc(it.valor)}" required></td>
+  tr.innerHTML = `<td><input name="nome" list="lista-itens" value="${esc(it.nome)}"></td><td><input name="valor" value="${esc(it.valor)}"></td>
     <td><input name="unidade" value="${esc(it.unidade)}"></td><td><input name="refMin" type="number" step="any" value="${esc(it.refMin)}"></td>
     <td><input name="refMax" type="number" step="any" value="${esc(it.refMax)}"></td><td><button type="button">✕</button></td>`;
   tr.querySelector("button").onclick = () => tr.remove();
@@ -200,16 +204,88 @@ linhaItem();
 $("#form-exame").onsubmit = (e) => {
   e.preventDefault();
   const f = e.target;
-  const itens = [...f.querySelectorAll("tbody tr")].map((tr) => {
+  const itens = [...f.querySelectorAll("tbody tr")].filter((tr) => tr.querySelector("[name=nome]").value.trim() && tr.querySelector("[name=valor]").value.trim()).map((tr) => {
     const o = {}; tr.querySelectorAll("input").forEach((i) => { if (i.value !== "") o[i.name] = i.type === "number" ? Number(i.value) : i.value; });
     const n = Number(String(o.valor).replace(",", ".")); if (!isNaN(n)) o.valor = n;
     return o;
   });
+  if (!itens.length) return alert("Preencha ao menos um item com valor.");
   const ex = { id: uid(), data: f.data.value, tipo: f.tipo.value.trim(), laboratorio: f.laboratorio.value, obs: f.obs.value, resultados: itens };
   acao(() => dados.exames.push(ex));
   f.reset(); f.data.value = hoje(); $("#tab-itens-exame tbody").innerHTML = ""; linhaItem();
 };
 const foraRef = (r) => typeof r.valor === "number" && ((r.refMin != null && r.valor < r.refMin) || (r.refMax != null && r.valor > r.refMax));
+
+// Painel de sangue: [nome, unidade, min, max, minFem, maxFem] (valores típicos de adultos)
+const PAINEL_SANGUE = [
+  ["Hemoglobina", "g/dL", 13.5, 17.5, 12, 15.5], ["Hematócrito", "%", 40, 50, 36, 46],
+  ["Leucócitos", "/mm³", 4000, 11000], ["Plaquetas", "/mm³", 150000, 450000],
+  ["Glicose (jejum)", "mg/dL", 70, 99], ["Hemoglobina glicada (HbA1c)", "%", null, 5.6],
+  ["Colesterol total", "mg/dL", null, 190], ["LDL", "mg/dL", null, 130], ["HDL", "mg/dL", 40, null, 50, null],
+  ["Triglicerídeos", "mg/dL", null, 150], ["Creatinina", "mg/dL", 0.7, 1.3, 0.6, 1.1], ["Ureia", "mg/dL", 15, 45],
+  ["Ácido úrico", "mg/dL", 3.5, 7.2, 2.6, 6], ["TGO (AST)", "U/L", null, 40], ["TGP (ALT)", "U/L", null, 41],
+  ["TSH", "µUI/mL", 0.4, 4.5], ["Vitamina D (25-OH)", "ng/mL", 20, 100], ["Vitamina B12", "pg/mL", 200, 900],
+  ["Ferritina", "ng/mL", 30, 400, 15, 150], ["PCR ultrassensível", "mg/L", null, 3],
+];
+$("#btn-preset-sangue").onclick = () => {
+  const fem = dados?.perfil?.sexo === "Feminino";
+  $("#form-exame").tipo.value ||= "Sangue";
+  const ja = new Set([...document.querySelectorAll("#tab-itens-exame [name=nome]")].map((i) => i.value.trim()));
+  document.querySelectorAll("#tab-itens-exame tbody tr").forEach((tr) => { if (!tr.querySelector("[name=nome]").value) tr.remove(); });
+  for (const [nome, unidade, a, b, af, bf] of PAINEL_SANGUE) {
+    if (ja.has(nome)) continue;
+    const [refMin, refMax] = fem && af !== undefined ? [af, bf] : [a, b];
+    linhaItem({ nome, unidade, refMin: refMin ?? "", refMax: refMax ?? "" });
+  }
+};
+
+// ---------- Treinos em casa ----------
+const ROTINAS = {
+  "Força corpo inteiro": ["Agachamento livre 4x15", "Flexão de braço 4x máx", "Afundo alternado 3x12 cada perna", "Remada com mochila 4x12", "Ponte de glúteo 3x15", "Prancha 3x40s"],
+  "Superiores": ["Flexão aberta 4x máx", "Flexão diamante 3x10", "Mergulho na cadeira 4x12", "Pike push-up 3x8", "Prancha com toque no ombro 3x20"],
+  "Inferiores": ["Agachamento búlgaro na cadeira 4x10 cada", "Agachamento sumô 4x15", "Cadeirinha na parede 3x45s", "Ponte unilateral 3x12 cada", "Panturrilha unilateral 4x15"],
+  "HIIT 20 min": ["5 rodadas de 40s esforço / 20s pausa:", "Polichinelo", "Burpee", "Mountain climber", "Agachamento com salto"],
+  "Core e mobilidade": ["Prancha frontal 3x45s", "Prancha lateral 3x30s cada", "Dead bug 3x12", "Superman 3x15", "Alongamento de quadril e torácica 10 min"],
+  "Livre": [],
+};
+$("#sel-rotina").innerHTML = Object.keys(ROTINAS).map((r) => `<option>${r}</option>`).join("");
+$("#sel-rotina").onchange = (e) => ($("#form-casa").exercicios.value = ROTINAS[e.target.value].join("\n"));
+$("#sel-rotina").onchange({ target: $("#sel-rotina") });
+$("#form-casa").onsubmit = (e) => {
+  e.preventDefault();
+  const t = formObj(e.target); t.id = uid();
+  acao(() => dados.treinosCasa.push(t));
+  e.target.duracao.value = ""; e.target.rpe.value = ""; e.target.obs.value = "";
+};
+function semana(d) { // segunda-feira da semana
+  const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10);
+}
+
+// ---------- Sono ----------
+function horasSono(dormir, acordar) {
+  const [hd, md] = dormir.split(":").map(Number), [ha, ma] = acordar.split(":").map(Number);
+  let min = ha * 60 + ma - (hd * 60 + md); if (min <= 0) min += 1440;
+  return +(min / 60).toFixed(2);
+}
+$("#form-sono").onsubmit = (e) => {
+  e.preventDefault();
+  const n = formObj(e.target); n.id = uid(); n.qualidade = Number(n.qualidade); n.horas = horasSono(n.dormir, n.acordar);
+  if (n.despertares === "") delete n.despertares;
+  acao(() => dados.sono.push(n));
+  e.target.obs.value = ""; e.target.despertares.value = "";
+};
+const fmtH = (h) => `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+
+// ---------- Saúde bucal ----------
+$("#form-bucal").onsubmit = (e) => {
+  e.preventDefault();
+  const b = formObj(e.target); b.id = uid();
+  acao(() => dados.bucal.push(b));
+  e.target.obs.value = "";
+};
+const somaMeses = (d, m) => { const x = new Date(d + "T12:00:00"); x.setMonth(x.getMonth() + m); return x.toISOString().slice(0, 10); };
+const diasAte = (d) => Math.round((new Date(d + "T12:00:00") - new Date(hoje() + "T12:00:00")) / 864e5);
+const card = (titulo, texto) => `<div class="card"><b>${titulo}</b><span>${texto}</span></div>`;
 
 // ---------- Excluir ----------
 document.addEventListener("click", (e) => {
@@ -270,4 +346,60 @@ function renderTudo() {
     <td class="${foraRef(r) ? "fora" : r.refMin != null || r.refMax != null ? "dentro" : ""}">${esc(r.valor)} ${esc(r.unidade)}</td>
     <td>${r.refMin != null && r.refMax != null ? r.refMin + " – " + r.refMax : r.refMin != null ? "≥ " + r.refMin : r.refMax != null ? "≤ " + r.refMax : ""}</td></tr>`).join("")}</table>
     ${x.obs ? `<p>${esc(x.obs)}</p>` : ""}</div>`).join("");
+  // painel de sangue
+  const ultimo = {};
+  for (const x of porData(dados.exames)) for (const r of x.resultados) {
+    if (typeof r.valor !== "number") continue;
+    ultimo[r.nome] = { ...r, data: x.data, anterior: ultimo[r.nome]?.valor };
+  }
+  const nomesPainel = Object.keys(ultimo).sort((a, b) => {
+    const ia = PAINEL_SANGUE.findIndex((p) => p[0] === a), ib = PAINEL_SANGUE.findIndex((p) => p[0] === b);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
+  });
+  $("#painel-sangue").innerHTML = nomesPainel.length
+    ? "<tr><th>Item</th><th>Último</th><th>Referência</th><th>Situação</th><th>Tendência</th><th>Data</th></tr>" + nomesPainel.map((n) => {
+        const r = ultimo[n], temRef = r.refMin != null || r.refMax != null;
+        const sit = !temRef ? "—" : foraRef(r) ? (r.refMin != null && r.valor < r.refMin ? "Abaixo" : "Acima") : "Normal";
+        const tend = r.anterior == null ? "" : r.valor > r.anterior ? `▲ de ${r.anterior}` : r.valor < r.anterior ? `▼ de ${r.anterior}` : "= igual";
+        return `<tr><td>${esc(n)}</td><td class="${foraRef(r) ? "fora" : temRef ? "dentro" : ""}">${r.valor} ${esc(r.unidade)}</td>
+          <td>${r.refMin != null && r.refMax != null ? r.refMin + " – " + r.refMax : r.refMin != null ? "≥ " + r.refMin : r.refMax != null ? "≤ " + r.refMax : ""}</td>
+          <td class="${foraRef(r) ? "fora" : temRef ? "dentro" : ""}">${sit}</td><td>${tend}</td><td>${r.data}</td></tr>`;
+      }).join("")
+    : "<tr><td class='nota'>Nenhum exame com valores numéricos ainda.</td></tr>";
+
+  // treinos em casa
+  const tc = porData(dados.treinosCasa);
+  const porSemana = {};
+  tc.forEach((t) => (porSemana[semana(t.data)] = (porSemana[semana(t.data)] || 0) + (t.duracao || 0)));
+  const semanas = Object.keys(porSemana).sort().slice(-12);
+  grafico("graf-casa", "Minutos por semana", semanas.map((s) => ({ x: s, y: porSemana[s] })), [], "bar");
+  const ult30 = tc.filter((t) => diasAte(t.data) >= -30);
+  $("#resumo-casa").innerHTML = card(ult30.length, "treinos nos últimos 30 dias") + card(ult30.reduce((a, t) => a + (t.duracao || 0), 0) + " min", "no total em 30 dias") +
+    card(porSemana[semana(hoje())] || 0, "minutos nesta semana");
+  $("#tab-casa").innerHTML = "<tr><th>Data</th><th>Rotina</th><th>Min</th><th>RPE</th><th>Exercícios</th><th></th></tr>" +
+    tc.slice().reverse().map((t) => `<tr><td>${t.data}</td><td>${esc(t.rotina)}</td><td>${t.duracao ?? ""}</td><td>${t.rpe ?? ""}</td><td>${esc(t.exercicios).replace(/\n/g, "<br>")}</td><td>${btnDel("treinosCasa", t.id)}</td></tr>`).join("");
+
+  // sono
+  const sn = porData(dados.sono);
+  grafico("graf-sono", "Horas dormidas", sn.map((n) => ({ x: n.data, y: n.horas })),
+    [{ label: "Qualidade (1-5)", data: sn.map((n) => n.qualidade), borderColor: "#3fb27f", backgroundColor: "#3fb27f", yAxisID: "y2", tension: 0.25 }],
+    "line", { y2: { position: "right", min: 0, max: 5, ticks: { color: "#3fb27f" }, grid: { drawOnChartArea: false } } });
+  const s7 = sn.filter((n) => diasAte(n.data) >= -7);
+  const med = (a, k) => (a.length ? a.reduce((x, n) => x + n[k], 0) / a.length : 0);
+  $("#resumo-sono").innerHTML = s7.length
+    ? card(fmtH(med(s7, "horas")), "média de sono (7 dias)") + card(med(s7, "qualidade").toFixed(1) + " / 5", "qualidade média (7 dias)") +
+      card(s7.filter((n) => n.horas >= 7).length + " de " + s7.length, "noites com 7h ou mais")
+    : card("—", "registre suas noites para ver médias");
+  $("#tab-sono").innerHTML = "<tr><th>Data</th><th>Dormiu</th><th>Acordou</th><th>Horas</th><th>Qualidade</th><th>Despertares</th><th>Obs.</th><th></th></tr>" +
+    sn.slice().reverse().map((n) => `<tr><td>${n.data}</td><td>${n.dormir}</td><td>${n.acordar}</td><td>${fmtH(n.horas)}</td><td>${n.qualidade}</td><td>${n.despertares ?? ""}</td><td>${esc(n.obs)}</td><td>${btnDel("sono", n.id)}</td></tr>`).join("");
+
+  // saúde bucal
+  const bc = porData(dados.bucal);
+  const ultCons = bc.filter((b) => b.procedimento === "Consulta/limpeza").at(-1);
+  const ultEsc = bc.filter((b) => b.procedimento === "Troca de escova").at(-1);
+  const prazo = (d, m, nome) => { if (!d) return card("—", `registre a última ${nome}`); const p = somaMeses(d.data, m), n = diasAte(p);
+    return card(n < 0 ? `${-n} dias atrasada` : `em ${n} dias`, `próxima ${nome} (${p})`); };
+  $("#resumo-bucal").innerHTML = prazo(ultCons, 6, "consulta/limpeza") + prazo(ultEsc, 3, "troca de escova");
+  $("#tab-bucal").innerHTML = "<tr><th>Data</th><th>Procedimento</th><th>Profissional</th><th>Obs.</th><th></th></tr>" +
+    bc.slice().reverse().map((b) => `<tr><td>${b.data}</td><td>${esc(b.procedimento)}</td><td>${esc(b.profissional)}</td><td>${esc(b.obs)}</td><td>${btnDel("bucal", b.id)}</td></tr>`).join("");
 }

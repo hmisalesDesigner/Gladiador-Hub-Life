@@ -23,3 +23,11 @@ canvas { margin-top:10px; max-height:320px; }
 .dentro { color:var(--ok); }
 .exame { border:1px solid #2a313b; border-radius:8px; padding:10px; margin-top:10px; }
 #bloqueado { text-align:center; padding:60px 20px; color:var(--mut); }
+.nota { color:var(--mut); font-size:.85rem; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin:12px 0; }
+.card { background:#0d1014; border:1px solid #2a313b; border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:4px; }
+.card b { color:var(--acc); font-size:1.1rem; }
+.card span { color:var(--mut); font-size:.85rem; }
+.info-bucal { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+.info-bucal .cards { flex:1; }
+.dente { width:110px; flex-shrink:0; }

@@ -2,7 +2,15 @@
 
 Site: https://hmisalesdesigner.github.io/Gladiador-Hub-Life/
 
-Site pessoal para registrar perfil, peso, medidas musculares, cargas e exames, com gráficos de evolução.
+Site pessoal para acompanhar a saúde, com gráficos de evolução:
+
+- **Perfil**: idade, tipo sanguíneo, altura, biotipo, condições e medicamentos
+- **Medidas**: peso, IMC, % de gordura e medidas musculares
+- **Força**: cargas por exercício e 1RM estimado
+- **Em casa**: treinos com rotinas prontas e minutos por semana
+- **Sono**: horas, qualidade e médias da semana
+- **Exames**: qualquer exame, com painel de sangue (último valor, referência e tendência)
+- **Saúde bucal**: infográfico de cuidados e lembrete da próxima consulta e troca de escova
 
 ## Onde ficam os dados
 
@@ -33,7 +41,10 @@ O Client ID em `config.js` é público por natureza: sem o seu login e consentim
   "medidas": [{ "id": "", "data": "AAAA-MM-DD", "peso": 80, "gordura": 15, "bracoD": 38, "cintura": 82 }],
   "cargas":  [{ "id": "", "data": "AAAA-MM-DD", "exercicio": "Supino", "carga": 80, "reps": 8, "series": 3 }],
   "exames":  [{ "id": "", "data": "AAAA-MM-DD", "tipo": "Lipidograma", "laboratorio": "", "obs": "",
-               "resultados": [{ "nome": "LDL", "valor": 120, "unidade": "mg/dL", "refMin": null, "refMax": 130 }] }]
+               "resultados": [{ "nome": "LDL", "valor": 120, "unidade": "mg/dL", "refMin": null, "refMax": 130 }] }],
+  "sono":        [{ "id": "", "data": "AAAA-MM-DD", "dormir": "23:30", "acordar": "06:45", "horas": 7.25, "qualidade": 4, "despertares": 1 }],
+  "treinosCasa": [{ "id": "", "data": "AAAA-MM-DD", "rotina": "HIIT 20 min", "duracao": 20, "rpe": 8, "exercicios": "..." }],
+  "bucal":       [{ "id": "", "data": "AAAA-MM-DD", "procedimento": "Consulta/limpeza", "profissional": "", "obs": "" }]
 }
 ```
 
