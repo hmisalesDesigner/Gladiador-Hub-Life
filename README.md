@@ -15,7 +15,7 @@ Site pessoal para acompanhar a saúde, com gráficos de evolução:
 ## Onde ficam os dados
 
 **Nenhum dado fica neste repositório.** O site é só a aplicação. Depois do login com Google, ele lê e grava
-o arquivo `dados-saude.json` na pasta **"Projeto Street Fighter - Saúde"** do seu Google Drive, com cópias
+o arquivo `dados-saude.json` na pasta **"Gladiador Hub Life"** (antes "Projeto Street Fighter - Saúde"; a pasta antiga é renomeada sozinha no login) do seu Google Drive, com cópias
 diárias na subpasta `backups`. O acesso usa o escopo `drive.file`: o site só enxerga os arquivos que ele mesmo criou,
 nunca o resto do seu Drive. O token de acesso fica só na memória da aba e some ao fechar.
 

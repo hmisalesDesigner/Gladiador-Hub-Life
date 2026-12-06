@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Gladiador Hub Life</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script src="config.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script src="config.js?v=9"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -328,7 +328,8 @@
       <!-- BACKUP -->
       <section class="aba" id="aba-backup" hidden>
         <h2>Backup</h2>
-        <p>A cada salvamento o arquivo principal é atualizado e uma cópia diária é guardada na pasta <b id="nome-pasta"></b> do seu Drive (subpasta <i>backups</i>).</p>
+        <p>A cada salvamento o arquivo principal é atualizado e uma cópia diária é guardada na pasta <b id="nome-pasta"></b> do seu Google Drive (subpasta <i>backups</i>).</p>
+        <p class="nota">Se a sua pasta ainda estiver com o nome antigo do projeto, ela é renomeada automaticamente no próximo login. Os arquivos ficam os mesmos: nada é apagado nem copiado.</p>
         <button id="btn-backup">Criar backup agora</button>
         <button id="btn-exportar">Baixar JSON</button>
         <label>Importar JSON <input type="file" id="inp-importar" accept=".json"></label>
@@ -336,6 +337,6 @@
       </section>
       </main>
     </div>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

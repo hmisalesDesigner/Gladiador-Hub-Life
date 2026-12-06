@@ -274,3 +274,43 @@ button.perigo { color: var(--vermelho); border-color: rgba(239,68,68,.5); }
 #corpo .musc[data-grupo="gluteos"]:not(.vazio) { fill-opacity: .45; }
 .legenda-pills { flex-wrap: wrap; gap: 6px; }
 .legenda-pills span { padding: 4px 9px; font-size: .72rem; }
+
+/* Movimento e retorno visual (v7) */
+button { transition: transform .12s ease, box-shadow .2s ease, filter .2s ease, background-color .2s ease, color .2s ease; position: relative; }
+button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(37,99,235,.35); }
+button.sec:not(:disabled):hover, button[data-del]:hover { box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+button:not(:disabled):active { transform: translateY(0) scale(.96); box-shadow: 0 2px 6px rgba(37,99,235,.3); filter: brightness(.95); transition-duration: .05s; }
+nav button:not(:disabled):hover { transform: translateX(2px); box-shadow: none; }
+button:disabled { cursor: progress; opacity: .85; }
+button.salvando { background: linear-gradient(180deg, #2b4f8f, #1e3a6e); }
+button.ok { background: linear-gradient(180deg, #0ea5e9, #0369a1) !important; color: #fff !important; animation: pulo .35s ease; }
+button.falha { background: linear-gradient(180deg, var(--vermelho), #b91c1c) !important; color: #fff !important; animation: treme .3s ease; }
+.spin { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: gira .7s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@keyframes pulo { 0% { transform: scale(.94); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes treme { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+#toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 100; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; min-width: 240px; max-width: 380px; padding: 12px 16px; border-radius: 14px;
+  background: rgba(14,28,49,.96); border: 1px solid rgba(148,180,230,.18); color: var(--txt); font-size: .9rem;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45); backdrop-filter: blur(8px); animation: toastIn .3s cubic-bezier(.2,.9,.3,1.2); }
+.toast.sai { animation: toastOut .35s ease forwards; }
+.toast .ti { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .8rem; background: var(--azul); }
+.toast.ok .ti { background: #0ea5e9; } .toast.aviso .ti { background: var(--amarelo); color: #1a1a1a; } .toast.erro .ti { background: var(--vermelho); }
+.toast.aviso { border-color: rgba(250,204,21,.45); } .toast.erro { border-color: rgba(239,68,68,.5); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(30px); } }
+.campo-un { position: relative; display: flex; }
+.campo-un input { width: 100%; padding-right: 46px; }
+.campo-un::after { content: attr(data-un); position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--mut);
+  font-size: .85rem; font-weight: 600; pointer-events: none; }
+.campo-un.aviso input { border-color: var(--amarelo); box-shadow: 0 0 0 3px rgba(250,204,21,.18); }
+.dica-campo { color: var(--amarelo); font-size: .74rem; animation: toastIn .2s ease; }
+.aba:not([hidden]) { animation: abaIn .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes abaIn { from { opacity: 0; transform: translateY(8px); } }
+.card, .tile-m, .info-musculo, .mapa-box { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.card:hover, .tile-m:hover { transform: translateY(-2px); border-color: rgba(96,165,250,.45); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+input, select, textarea { transition: border-color .2s, box-shadow .2s; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+label:has(.campo-un) { position: relative; }
+.dica-campo { position: absolute; top: 100%; left: 0; right: 0; margin-top: 3px; line-height: 1.25; }

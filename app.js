@@ -52,7 +52,7 @@ $("#btn-logout").onclick = () => {
   $("#btn-login").hidden = false; $("#btn-logout").hidden = true;
   status("Desconectado");
 };
-function erro(e) { console.error(e); status("Erro: " + e.message); alert("Erro: " + e.message); }
+function erro(e) { console.error(e); status("Erro: " + e.message); toast("Erro: " + e.message, "erro"); }
 
 // ---------- Drive ----------
 async function req(url, opt = {}) {
@@ -87,7 +87,20 @@ async function lerJson(id) { return (await req(`${API}/files/${id}?alt=media`)).
 
 async function carregar() {
   status("Abrindo pasta no Drive...");
-  ids.pasta = (await buscar(CFG.PASTA_DRIVE, null, true)) || (await criarPasta(CFG.PASTA_DRIVE));
+  ids.pasta = await buscar(CFG.PASTA_DRIVE, null, true);
+  if (!ids.pasta) { // pasta com nome antigo: reaproveita (nunca cria uma vazia por cima dos dados)
+    for (const antigo of CFG.PASTAS_ANTIGAS || []) {
+      const id = await buscar(antigo, null, true); if (!id) continue;
+      ids.pasta = id;
+      try {
+        await req(`${API}/files/${id}?fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: CFG.PASTA_DRIVE }) });
+        $("#nome-pasta").textContent = CFG.PASTA_DRIVE;
+        toast(`Pasta do Drive renomeada para "${CFG.PASTA_DRIVE}". Seus dados continuam lá.`, "ok");
+      } catch (x) { console.warn(x); $("#nome-pasta").textContent = antigo; }
+      break;
+    }
+  }
+  if (!ids.pasta) ids.pasta = await criarPasta(CFG.PASTA_DRIVE);
   ids.backups = (await buscar("backups", ids.pasta, true)) || (await criarPasta("backups", ids.pasta));
   ids.indice = await buscar("perfis.json", ids.pasta, false);
   if (ids.indice) indice = await lerJson(ids.indice);
@@ -172,12 +185,90 @@ $("#btn-remover-pessoa").onclick = async () => {
 
 async function salvar() {
   status("Salvando...");
-  dados.atualizadoEm = new Date().toISOString();
-  const json = JSON.stringify(dados, null, 2);
-  await atualizarArquivo(ids.arquivo, json);
-  await backupDiario(json);
+  const btn = btnAtivo; btnAtivo = null;
+  estadoBotao(btn, "salvando");
+  try {
+    dados.atualizadoEm = new Date().toISOString();
+    const json = JSON.stringify(dados, null, 2);
+    await atualizarArquivo(ids.arquivo, json);
+    await backupDiario(json);
+  } catch (x) { estadoBotao(btn, "falha"); throw x; }
   status("Salvo " + new Date().toLocaleTimeString("pt-BR"));
+  estadoBotao(btn, "ok");
+  toast("Salvo no seu Google Drive", "ok");
 }
+
+// ---------- Retorno visual: botões e avisos ----------
+let btnAtivo = null;
+function toast(txt, tipo = "info") {
+  let box = $("#toasts");
+  if (!box) { box = document.createElement("div"); box.id = "toasts"; box.setAttribute("aria-live", "polite"); document.body.append(box); }
+  const t = document.createElement("div");
+  t.className = `toast ${tipo}`;
+  t.innerHTML = `<span class="ti">${tipo === "ok" ? "✓" : tipo === "erro" ? "!" : "i"}</span><span>${esc(txt)}</span>`;
+  box.append(t);
+  setTimeout(() => t.classList.add("sai"), tipo === "aviso" ? 4200 : 2600);
+  setTimeout(() => t.remove(), tipo === "aviso" ? 4600 : 3000);
+}
+function estadoBotao(b, est) {
+  if (!b || !b.isConnected) return;
+  if (!b.dataset.txt) b.dataset.txt = b.innerHTML;
+  clearTimeout(b._t);
+  b.classList.remove("salvando", "ok", "falha");
+  if (est === "salvando") { b.classList.add("salvando"); b.innerHTML = '<span class="spin"></span>Salvando…'; b.disabled = true; return; }
+  b.disabled = false;
+  if (est === "ok") { b.classList.add("ok"); b.innerHTML = "✓ Salvo"; }
+  if (est === "falha") { b.classList.add("falha"); b.innerHTML = "Não salvou"; }
+  b._t = setTimeout(() => { b.classList.remove("ok", "falha"); b.innerHTML = b.dataset.txt; delete b.dataset.txt; }, 1800);
+}
+// Unidades e faixas plausíveis dos campos numéricos
+const FAIXA_CAMPO = {
+  altura: [50, 250, "cm"], peso: [2, 300, "kg"], gordura: [2, 70, "%"], pescoco: [20, 70, "cm"], ombros: [60, 180, "cm"], peito: [40, 180, "cm"],
+  bracoD: [10, 70, "cm"], bracoE: [10, 70, "cm"], antebraco: [10, 50, "cm"], cintura: [40, 200, "cm"], quadril: [50, 200, "cm"],
+  coxaD: [25, 100, "cm"], coxaE: [25, 100, "cm"], panturrilha: [15, 70, "cm"], carga: [0, 500, "kg"], reps: [1, 100, ""], series: [1, 20, ""],
+  duracao: [1, 600, "min"], rpe: [1, 10, ""], despertares: [0, 30, ""],
+};
+function checaCampo(i) {
+  const f = FAIXA_CAMPO[i.name]; if (!f) return true;
+  const v = i.value === "" ? null : +i.value;
+  const lab = i.closest("label"); let dica = lab.querySelector(".dica-campo");
+  const ruim = v != null && (v < f[0] || v > f[1]);
+  i.closest(".campo-un")?.classList.toggle("aviso", ruim);
+  if (ruim) {
+    if (!dica) { dica = document.createElement("small"); dica.className = "dica-campo"; lab.append(dica); }
+    dica.textContent = i.name === "altura" && v > 0 && v < 3 ? `Parece estar em metros. Use centímetros: ${Math.round(v * 100)}`
+      : `Valor incomum. O esperado fica entre ${f[0]} e ${f[1]}${f[2] ? " " + f[2] : ""}.`;
+  } else dica?.remove();
+  return !ruim;
+}
+document.querySelectorAll('input[type=number]').forEach((i) => {
+  const f = FAIXA_CAMPO[i.name], lab = i.closest("label");
+  if (!f || !lab) return;
+  if (f[2]) {
+    const w = document.createElement("span"); w.className = "campo-un"; w.dataset.un = f[2];
+    i.replaceWith(w); w.append(i);
+    lab.firstChild.textContent = lab.firstChild.textContent.replace(/\s*\((cm|kg|min)\)/, "").replace(/^%\s*gordura/, "Gordura");
+  }
+  i.min ||= 0; i.addEventListener("input", () => checaCampo(i));
+});
+// Antes de qualquer formulário salvar: guarda o botão e confere valores improváveis
+document.addEventListener("submit", (e) => {
+  const f = e.target;
+  btnAtivo = e.submitter || f.querySelector('button[type=submit], button:not([type])');
+  const ruins = [...f.querySelectorAll("input[type=number]")].filter((i) => !checaCampo(i));
+  if (ruins.length && f.dataset.confirmado !== "1") {
+    e.preventDefault(); e.stopImmediatePropagation(); btnAtivo = null;
+    f.dataset.confirmado = "1"; ruins[0].focus();
+    toast("Confira o valor destacado. Se estiver certo, clique em salvar de novo.", "aviso");
+    return;
+  }
+  delete f.dataset.confirmado;
+  setTimeout(() => (btnAtivo = null));
+}, true);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || b.type === "submit" || b.closest("nav")) return;
+  btnAtivo = b; setTimeout(() => (btnAtivo = null));
+}, true);
 async function backupDiario(json, forcar = false) {
   const nome = forcar ? `backup-${pessoa.id}-${new Date().toISOString().replace(/[:.]/g, "-")}.json` : `backup-${pessoa.id}-${hoje()}.json`;
   const id = forcar ? null : await buscar(nome, ids.backups, false);
