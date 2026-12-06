@@ -19,7 +19,11 @@
         <path d="M32 43 V50" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
         <circle cx="32" cy="52" r="3" fill="#ef4444"/></svg>
       <h1>Gladiador <span>Hub Life</span></h1></div>
-    <div>
+    <div id="pessoas" class="pessoas" hidden>
+      <button id="pessoa-atual" class="sec" aria-haspopup="true"></button>
+      <div id="menu-pessoas" class="menu-pessoas" hidden></div>
+    </div>
+    <div class="conta">
       <span id="status">Desconectado</span>
       <button id="btn-login">Entrar com Google</button>
       <button id="btn-logout" hidden>Sair</button>
@@ -42,11 +46,13 @@
     <div id="app" class="layout" hidden>
       <nav>
         <button data-aba="geral" class="ativa"><span class="ic">◉</span>Visão geral</button>
+        <button data-aba="agenda"><span class="ic">📅</span>Agenda</button>
         <button data-aba="perfil"><span class="ic">👤</span>Perfil</button>
         <button data-aba="medidas"><span class="ic">📏</span>Medidas</button>
         <button data-aba="cargas"><span class="ic">🏋️</span>Força</button>
         <button data-aba="casa"><span class="ic">🏠</span>Em casa</button>
         <button data-aba="sono"><span class="ic">🌙</span>Sono</button>
+        <button data-aba="imune"><span class="ic">💉</span>Vacinas e doenças</button>
         <button data-aba="exames"><span class="ic">🩸</span>Exames</button>
         <button data-aba="bucal"><span class="ic">🦷</span>Saúde bucal</button>
         <button data-aba="backup"><span class="ic">☁️</span>Backup</button>
@@ -54,15 +60,56 @@
       <main>
       <!-- VISÃO GERAL -->
       <section class="aba" id="aba-geral">
+        <div class="hub" id="hub-corpo">
+          <div class="corpo-box">
+            <div class="corpo-topo"><span class="rot">Mapa muscular</span><span class="nota">Toque num músculo</span></div>
+            <svg id="corpo" viewBox="0 0 440 432" role="img" aria-label="Mapa do corpo com grupos musculares"></svg>
+            <div class="legenda">
+              <span><i style="background:#2563eb"></i>até 3 dias</span><span><i style="background:#60a5fa"></i>4 a 7 dias</span>
+              <span><i style="background:#facc15"></i>8 a 14 dias</span><span><i style="background:#ef4444"></i>15+ dias</span>
+              <span><i style="background:rgba(138,164,200,.25)"></i>sem registro</span>
+            </div>
+          </div>
+          <div id="info-musculo" class="info-musculo"></div>
+        </div>
         <h2>Visão geral</h2>
         <div id="kpis" class="cards"></div>
         <h2>Atenção</h2>
         <div id="alertas"></div>
-        <h2>Evolução do peso</h2>
-        <canvas id="graf-geral"></canvas>
+        <div id="bloco-peso"><h2>Evolução do peso</h2>
+        <canvas id="graf-geral"></canvas></div>
       </section>
 
       <!-- PERFIL -->
+      <!-- AGENDA -->
+      <section class="aba" id="aba-agenda" hidden>
+        <div class="cal-topo">
+          <button class="sec" id="cal-ant" aria-label="Mês anterior">◀</button>
+          <h2 id="cal-titulo"></h2>
+          <button class="sec" id="cal-prox" aria-label="Próximo mês">▶</button>
+          <button class="sec" id="cal-hoje">Hoje</button>
+        </div>
+        <div class="cal-grade" id="cal-grade"></div>
+        <div class="legenda">
+          <span><i style="background:#facc15"></i>próximos 7 dias</span><span><i style="background:#ef4444"></i>atrasado</span>
+          <span><i style="background:#3b82f6"></i>agendado / feito</span><span><i style="background:#60a5fa;opacity:.5"></i>treino</span><span><i style="background:#f87171;opacity:.6"></i>doença</span>
+        </div>
+        <div class="hub cal-baixo">
+          <div>
+            <h2 id="cal-dia-titulo">Marcar compromisso</h2>
+            <form id="form-agenda" class="grade">
+              <label>Data <input type="date" name="data" required></label>
+              <label>Hora <input type="time" name="hora"></label>
+              <label>Tipo <select name="tipo"><option>Exame</option><option>Consulta</option><option>Dentista</option><option>Vacina</option><option>Retorno</option><option>Outro</option></select></label>
+              <label class="larga">Descrição <input name="titulo" placeholder="ex.: Hemograma em jejum, Dr. Silva" required></label>
+              <button type="submit">Marcar</button>
+            </form>
+            <div id="cal-dia"></div>
+          </div>
+          <div class="info-musculo"><span class="rot">Próximos e atrasados</span><div id="cal-lista"></div></div>
+        </div>
+      </section>
+
       <section class="aba" id="aba-perfil" hidden>
         <h2>Perfil</h2>
         <form id="form-perfil" class="grade">
@@ -80,6 +127,10 @@
           <label class="larga">Medicamentos / suplementos <textarea name="medicamentos"></textarea></label>
           <button type="submit">Salvar perfil</button>
         </form>
+        <h2>Seções desta pessoa</h2>
+        <p class="nota">Desligue o que não se aplica (ex.: Força para uma criança). Os dados não são apagados, só escondidos.</p>
+        <div id="modulos" class="modulos"></div>
+        <button id="btn-remover-pessoa" class="sec perigo" hidden>Tirar esta pessoa da lista</button>
       </section>
 
       <!-- MEDIDAS -->
@@ -117,6 +168,7 @@
           <label>Carga (kg) <input type="number" step="0.5" name="carga" required></label>
           <label>Repetições <input type="number" name="reps" required></label>
           <label>Séries <input type="number" name="series"></label>
+          <label>Grupo muscular <select name="grupo" id="sel-grupo"></select></label>
           <button type="submit">Adicionar</button>
         </form>
         <datalist id="lista-exercicios"></datalist>
@@ -186,14 +238,41 @@
         <div class="tabela"><table id="tab-sono"></table></div>
       </section>
 
+      <!-- VACINAS E DOENÇAS -->
+      <section class="aba" id="aba-imune" hidden>
+        <h2>Vacinas</h2>
+        <form id="form-vacina" class="grade">
+          <label>Data aplicada <input type="date" name="data" required></label>
+          <label>Vacina <input name="vacina" list="lista-vacinas" required></label>
+          <label>Dose <input name="dose" placeholder="1ª, 2ª, reforço, anual..."></label>
+          <label>Próxima dose <input type="date" name="proxima"></label>
+          <label>Local / lote <input name="local"></label>
+          <button type="submit">Registrar vacina</button>
+        </form>
+        <datalist id="lista-vacinas"></datalist>
+        <p class="nota aviso" id="dica-vacina" hidden></p>
+        <div id="resumo-vacinas" class="cards"></div>
+        <div class="tabela"><table id="tab-vacinas"></table></div>
+
+        <h2>Gripes, resfriados e outras doenças</h2>
+        <form id="form-doenca" class="grade">
+          <label>Início <input type="date" name="data" required></label>
+          <label>Fim <input type="date" name="fim"></label>
+          <label>Tipo <select name="tipo"><option>Gripe</option><option>Resfriado</option><option>COVID-19</option><option>Dengue</option><option>Virose</option><option>Sinusite</option><option>Alergia</option><option>Outro</option></select></label>
+          <label>Febre máx. (°C) <input type="number" step="0.1" name="febre"></label>
+          <div class="larga modulos" id="sintomas"></div>
+          <label class="larga">Observações <input name="obs" placeholder="remédios, atestado, quem mais pegou..."></label>
+          <button type="submit">Registrar episódio</button>
+        </form>
+        <div id="resumo-doencas" class="cards"></div>
+        <canvas id="graf-doencas"></canvas>
+        <div class="tabela"><table id="tab-doencas"></table></div>
+      </section>
+
       <!-- SAÚDE BUCAL -->
       <section class="aba" id="aba-bucal" hidden>
         <h2>Saúde bucal</h2>
         <div class="info-bucal">
-          <svg viewBox="0 0 120 140" class="dente" aria-hidden="true">
-            <path d="M20 30 C20 5 50 5 60 18 C70 5 100 5 100 30 C100 60 92 70 88 100 C85 125 75 135 70 110 C66 92 54 92 50 110 C45 135 35 125 32 100 C28 70 20 60 20 30Z" fill="#f4f6f8" stroke="#3fb27f" stroke-width="4"/>
-            <path d="M38 30 q10 -10 20 0" stroke="#3fb27f" stroke-width="3" fill="none"/>
-          </svg>
           <div class="cards">
             <div class="card"><b>3x ao dia</b><span>Escovação de 2 minutos, inclusive antes de dormir</span></div>
             <div class="card"><b>1x ao dia</b><span>Fio dental entre todos os dentes</span></div>
@@ -203,11 +282,23 @@
             <div class="card"><b>Menos açúcar</b><span>Evite beliscar doces e bebidas açucaradas entre refeições</span></div>
           </div>
         </div>
+        <div class="hub">
+          <div class="corpo-box">
+            <div class="corpo-topo"><span class="rot">Arcada dentária</span><span class="nota">Toque num dente</span></div>
+            <svg id="arcada" viewBox="0 0 300 270" role="img" aria-label="Arcada dentária"></svg>
+            <div class="legenda">
+              <span><i style="background:#3b82f6"></i>consulta/ok</span><span><i style="background:#facc15"></i>tratado</span>
+              <span><i style="background:#ef4444"></i>canal/extração</span><span><i style="background:rgba(231,239,251,.85)"></i>sem registro</span>
+            </div>
+          </div>
+          <div id="info-dente" class="info-musculo"></div>
+        </div>
         <div id="resumo-bucal" class="cards"></div>
         <form id="form-bucal" class="grade">
           <label>Data <input type="date" name="data" required></label>
           <label>Procedimento
             <select name="procedimento"><option>Consulta/limpeza</option><option>Restauração</option><option>Canal</option><option>Extração</option><option>Clareamento</option><option>Ortodontia</option><option>Troca de escova</option><option>Outro</option></select></label>
+          <label>Dente(s) <input name="dentes" placeholder="ex.: 16, 26"></label>
           <label>Profissional <input name="profissional"></label>
           <label class="larga">Observações <input name="obs" placeholder="dente, achados, recomendações..."></label>
           <button type="submit">Registrar</button>

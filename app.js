@@ -6,11 +6,15 @@ const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 
 let token = null, tokenClient = null;
-let ids = { pasta: null, backups: null, arquivo: null };
+let ids = { pasta: null, backups: null, arquivo: null, indice: null };
+// Várias pessoas: perfis.json lista as pessoas; cada uma tem o seu próprio arquivo de dados na mesma pasta.
+let indice = null, pessoa = null;
+const MODULOS = { agenda: "Agenda", medidas: "Medidas", cargas: "Força", casa: "Em casa", sono: "Sono", imune: "Vacinas e doenças", exames: "Exames", bucal: "Saúde bucal" };
+const todosModulos = () => Object.fromEntries(Object.keys(MODULOS).map((k) => [k, true]));
 let dados = null;
 const graficos = {};
 
-const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [], sono: [], treinosCasa: [], bucal: [] });
+const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [], sono: [], treinosCasa: [], bucal: [], agenda: [], vacinas: [], doencas: [] });
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -42,7 +46,8 @@ $("#btn-login").onclick = $("#btn-login2").onclick = () => {
 };
 $("#btn-logout").onclick = () => {
   if (token) google.accounts.oauth2.revoke(token, () => {});
-  token = null; dados = null; ids = { pasta: null, backups: null, arquivo: null };
+  token = null; dados = null; indice = null; pessoa = null; ids = { pasta: null, backups: null, arquivo: null, indice: null };
+  $("#pessoas").hidden = true;
   $("#app").hidden = true; $("#bloqueado").hidden = false;
   $("#btn-login").hidden = false; $("#btn-logout").hidden = true;
   status("Desconectado");
@@ -78,22 +83,92 @@ async function atualizarArquivo(id, conteudo) {
   await req(`${UPLOAD}/files/${id}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: conteudo });
 }
 
+async function lerJson(id) { return (await req(`${API}/files/${id}?alt=media`)).json(); }
+
 async function carregar() {
   status("Abrindo pasta no Drive...");
   ids.pasta = (await buscar(CFG.PASTA_DRIVE, null, true)) || (await criarPasta(CFG.PASTA_DRIVE));
   ids.backups = (await buscar("backups", ids.pasta, true)) || (await criarPasta("backups", ids.pasta));
-  ids.arquivo = await buscar(CFG.ARQUIVO_DADOS, ids.pasta, false);
-  if (ids.arquivo) {
-    dados = { ...vazio(), ...(await (await req(`${API}/files/${ids.arquivo}?alt=media`)).json()) };
-  } else {
-    dados = vazio();
-    ids.arquivo = await criarArquivo(CFG.ARQUIVO_DADOS, ids.pasta, JSON.stringify(dados, null, 2));
+  ids.indice = await buscar("perfis.json", ids.pasta, false);
+  if (ids.indice) indice = await lerJson(ids.indice);
+  else { // primeira vez: o arquivo original vira a pessoa principal
+    indice = { versao: 1, pessoas: [{ id: "eu", nome: "Eu", relacao: "Eu", arquivo: CFG.ARQUIVO_DADOS, modulos: todosModulos() }] };
+    ids.indice = await criarArquivo("perfis.json", ids.pasta, JSON.stringify(indice, null, 2));
   }
-  $("#bloqueado").hidden = true; $("#app").hidden = false;
-  status("Conectado");
-  renderTudo();
-  listarBackups();
+  const ultima = localStorage.getItem("pessoaAtiva");
+  await abrirPessoa(indice.pessoas.find((p) => p.id === ultima)?.id || indice.pessoas[0].id);
+  $("#bloqueado").hidden = true; $("#app").hidden = false; $("#pessoas").hidden = false;
 }
+async function salvarIndice() { await atualizarArquivo(ids.indice, JSON.stringify(indice, null, 2)); }
+
+async function abrirPessoa(id) {
+  status("Abrindo perfil...");
+  pessoa = indice.pessoas.find((p) => p.id === id);
+  pessoa.modulos = { ...todosModulos(), ...(pessoa.modulos || {}) };
+  ids.arquivo = await buscar(pessoa.arquivo, ids.pasta, false);
+  if (ids.arquivo) dados = { ...vazio(), ...(await lerJson(ids.arquivo)) };
+  else {
+    dados = vazio(); dados.perfil.nome = pessoa.nome === "Eu" ? "" : pessoa.nome;
+    ids.arquivo = await criarArquivo(pessoa.arquivo, ids.pasta, JSON.stringify(dados, null, 2));
+  }
+  localStorage.setItem("pessoaAtiva", id);
+  grupoSel = null; denteSel = null;
+  status("Conectado");
+  renderPessoas(); aplicarModulos(); renderTudo(); listarBackups();
+}
+
+// ---------- Seletor de pessoas ----------
+const CORES_PESSOA = ["#3b82f6", "#facc15", "#ef4444", "#38bdf8", "#a5b4fc", "#93c5fd"];
+const iniciais = (n) => (n || "?").trim().split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+const nomePessoa = (p) => (p.id === pessoa?.id && dados?.perfil?.nome) || p.nome;
+function avatar(p) { return `<span class="avatar" style="--c:${p.cor || CORES_PESSOA[0]}">${esc(iniciais(nomePessoa(p)))}</span>`; }
+function renderPessoas() {
+  $("#pessoa-atual").innerHTML = `${avatar(pessoa)}<span class="pnome">${esc(nomePessoa(pessoa))}</span><span class="seta">▾</span>`;
+  $("#menu-pessoas").innerHTML = indice.pessoas.map((p) => `<button class="item ${p.id === pessoa.id ? "ativo" : ""}" data-pessoa="${p.id}">${avatar(p)}
+      <span><b>${esc(nomePessoa(p))}</b><small>${esc(p.relacao || "")}</small></span></button>`).join("") +
+    `<form id="form-pessoa" class="nova"><input name="nome" placeholder="Nome" required><select name="relacao">
+      <option>Mãe</option><option>Pai</option><option>Filha</option><option>Filho</option><option>Parceira</option><option>Parceiro</option><option>Outro</option></select>
+      <button type="submit">+ Adicionar pessoa</button></form>`;
+}
+$("#pessoa-atual").onclick = (e) => { e.stopPropagation(); $("#menu-pessoas").hidden = !$("#menu-pessoas").hidden; };
+document.addEventListener("click", (e) => { if (!e.target.closest("#pessoas")) $("#menu-pessoas").hidden = true; });
+$("#menu-pessoas").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pessoa]"); if (!b) return;
+  $("#menu-pessoas").hidden = true;
+  if (b.dataset.pessoa !== pessoa.id) try { await abrirPessoa(b.dataset.pessoa); } catch (x) { erro(x); }
+});
+$("#menu-pessoas").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, id = uid();
+  const p = { id, nome: f.nome.value.trim(), relacao: f.relacao.value, arquivo: `dados-${id}.json`,
+    cor: CORES_PESSOA[indice.pessoas.length % CORES_PESSOA.length], modulos: todosModulos() };
+  try { indice.pessoas.push(p); await salvarIndice(); $("#menu-pessoas").hidden = true; await abrirPessoa(id); } catch (x) { erro(x); }
+});
+
+// Seções ativas por pessoa
+function aplicarModulos() {
+  const m = pessoa.modulos;
+  const mapa = { agenda: "agenda", medidas: "medidas", cargas: "cargas", casa: "casa", sono: "sono", imune: "imune", exames: "exames", bucal: "bucal" };
+  for (const k in mapa) document.querySelector(`nav button[data-aba="${mapa[k]}"]`).hidden = !m[k];
+  const atual = document.querySelector("nav button.ativa");
+  if (atual?.hidden) document.querySelector('nav button[data-aba="geral"]').click();
+  $("#hub-corpo").hidden = !(m.cargas || m.casa);
+  $("#modulos").innerHTML = Object.entries(MODULOS).map(([k, n]) => `<label class="check"><input type="checkbox" data-mod="${k}" ${m[k] ? "checked" : ""}> ${n}</label>`).join("");
+  $("#btn-remover-pessoa").hidden = indice.pessoas.length < 2;
+}
+$("#modulos").addEventListener("change", async (e) => {
+  const k = e.target.dataset.mod; if (!k) return;
+  pessoa.modulos[k] = e.target.checked;
+  aplicarModulos(); renderTudo();
+  try { await salvarIndice(); status("Seções salvas"); } catch (x) { erro(x); }
+});
+$("#btn-remover-pessoa").onclick = async () => {
+  if (!confirm(`Tirar ${nomePessoa(pessoa)} da lista? O arquivo de dados continua no seu Drive (${pessoa.arquivo}).`)) return;
+  try {
+    indice.pessoas = indice.pessoas.filter((p) => p.id !== pessoa.id); await salvarIndice();
+    await abrirPessoa(indice.pessoas[0].id);
+  } catch (x) { erro(x); }
+};
 
 async function salvar() {
   status("Salvando...");
@@ -104,14 +179,15 @@ async function salvar() {
   status("Salvo " + new Date().toLocaleTimeString("pt-BR"));
 }
 async function backupDiario(json, forcar = false) {
-  const nome = forcar ? `backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json` : `backup-${hoje()}.json`;
+  const nome = forcar ? `backup-${pessoa.id}-${new Date().toISOString().replace(/[:.]/g, "-")}.json` : `backup-${pessoa.id}-${hoje()}.json`;
   const id = forcar ? null : await buscar(nome, ids.backups, false);
   if (id) await atualizarArquivo(id, json); else await criarArquivo(nome, ids.backups, json);
 }
 async function listarBackups() {
   const q = `'${ids.backups}' in parents and trashed=false`;
-  const r = await (await req(`${API}/files?q=${encodeURIComponent(q)}&orderBy=name desc&pageSize=30&fields=files(id,name,modifiedTime)`)).json();
-  $("#lista-backups").innerHTML = r.files.map((f) => `<li>${esc(f.name)} <button class="sec" data-rest="${f.id}">Restaurar</button></li>`).join("") || "<li>Nenhum backup ainda.</li>";
+  const r = await (await req(`${API}/files?q=${encodeURIComponent(q)}&orderBy=name desc&pageSize=200&fields=files(id,name,modifiedTime)`)).json();
+  const meus = r.files.filter((f) => f.name.startsWith(`backup-${pessoa.id}-`) || (pessoa.id === "eu" && /^backup-\d/.test(f.name)));
+  $("#lista-backups").innerHTML = meus.map((f) => `<li>${esc(f.name)} <button class="sec" data-rest="${f.id}">Restaurar</button></li>`).join("") || "<li>Nenhum backup ainda.</li>";
 }
 $("#lista-backups").onclick = async (e) => {
   const id = e.target.dataset.rest;
@@ -170,7 +246,12 @@ function idade(n) {
 async function acao(fn) { try { fn(); renderTudo(); await salvar(); } catch (e) { erro(e); } }
 
 // ---------- Perfil ----------
-$("#form-perfil").onsubmit = (e) => { e.preventDefault(); const p = formObj(e.target); delete p.idade; acao(() => (dados.perfil = p)); };
+$("#form-perfil").onsubmit = async (e) => {
+  e.preventDefault(); const p = formObj(e.target); delete p.idade;
+  await acao(() => (dados.perfil = p));
+  if (p.nome && p.nome !== pessoa.nome) { pessoa.nome = p.nome; try { await salvarIndice(); } catch (x) { erro(x); } }
+  renderPessoas();
+};
 $("#form-perfil").nascimento.onchange = (e) => ($("#form-perfil").idade.value = idade(e.target.value));
 
 // ---------- Medidas ----------
@@ -187,7 +268,7 @@ const imc = (m) => (m.peso && dados.perfil.altura ? +(m.peso / (dados.perfil.alt
 // ---------- Cargas ----------
 $("#form-carga").onsubmit = (e) => {
   e.preventDefault();
-  const c = formObj(e.target); c.id = uid(); c.exercicio = c.exercicio.trim();
+  const c = formObj(e.target); c.id = uid(); c.exercicio = c.exercicio.trim(); if (!c.grupo) delete c.grupo;
   acao(() => dados.cargas.push(c));
   e.target.carga.value = ""; e.target.reps.value = "";
 };
@@ -232,6 +313,8 @@ const PAINEL_SANGUE = [
 ];
 $("#btn-preset-sangue").onclick = () => {
   const fem = dados?.perfil?.sexo === "Feminino";
+  const a = idade(dados?.perfil?.nascimento);
+  if (a !== "" && a < 18) alert("Atenção: as referências pré-preenchidas são de adultos. Para menores de 18 anos, use as referências do laudo.");
   $("#form-exame").tipo.value ||= "Sangue";
   const ja = new Set([...document.querySelectorAll("#tab-itens-exame [name=nome]")].map((i) => i.value.trim()));
   document.querySelectorAll("#tab-itens-exame tbody tr").forEach((tr) => { if (!tr.querySelector("[name=nome]").value) tr.remove(); });
@@ -282,7 +365,7 @@ const fmtH = (h) => `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStar
 // ---------- Saúde bucal ----------
 $("#form-bucal").onsubmit = (e) => {
   e.preventDefault();
-  const b = formObj(e.target); b.id = uid();
+  const b = formObj(e.target); b.id = uid(); if (!b.dentes) delete b.dentes;
   acao(() => dados.bucal.push(b));
   e.target.obs.value = "";
 };
@@ -301,6 +384,291 @@ function faixa(r) {
   pos = Math.max(2, Math.min(98, pos));
   return `<div class="faixa"><i class="${foraRef(r) ? "fora" : ""}" style="left:${pos}%"></i></div>`;
 }
+
+// ---------- Mapa muscular ----------
+const GRUPOS = {
+  peito: { nome: "Peito", medidas: ["peito"], kw: ["supino", "crucifixo", "peck", "fly", "crossover", "peitoral", "flexão", "flexao"] },
+  ombros: { nome: "Ombros", medidas: ["ombros"], kw: ["desenvolvimento", "elevação lateral", "elevacao lateral", "elevação frontal", "elevacao frontal", "militar", "arnold", "pike", "crucifixo inverso"] },
+  biceps: { nome: "Bíceps", medidas: ["bracoD", "bracoE"], kw: ["rosca", "bíceps", "biceps", "martelo", "barra fixa supinada"] },
+  triceps: { nome: "Tríceps", medidas: ["bracoD", "bracoE"], kw: ["tríceps", "triceps", "testa", "mergulho", "paralela", "francês", "frances", "coice", "pulley", "diamante"] },
+  antebraco: { nome: "Antebraço", medidas: ["antebraco"], kw: ["punho", "antebraço", "antebraco", "farmer"] },
+  abdomen: { nome: "Abdômen", medidas: ["cintura"], kw: ["abdominal", "abdômen", "abdomen", "prancha", "crunch", "dead bug", "core", "elevação de pernas", "mountain climber"] },
+  trapezio: { nome: "Trapézio", medidas: ["pescoco"], kw: ["encolhimento", "trapézio", "trapezio", "face pull", "remada alta"] },
+  costas: { nome: "Costas", medidas: [], kw: ["remada", "puxada", "barra fixa", "pulldown", "pull-up", "serrote", "dorsal", "pullover"] },
+  lombar: { nome: "Lombar", medidas: [], kw: ["lombar", "hiperextensão", "hiperextensao", "superman", "good morning", "terra"] },
+  gluteos: { nome: "Glúteos", medidas: ["quadril"], kw: ["glúteo", "gluteo", "hip thrust", "ponte", "elevação pélvica", "elevacao pelvica", "abdução", "abducao", "sumô", "sumo", "búlgaro", "bulgaro"] },
+  quadriceps: { nome: "Quadríceps", medidas: ["coxaD", "coxaE"], kw: ["agachamento", "leg press", "extensora", "afundo", "búlgaro", "bulgaro", "hack", "passada", "cadeirinha", "burpee"] },
+  posteriores: { nome: "Posteriores", medidas: ["coxaD", "coxaE"], kw: ["stiff", "flexora", "terra", "nordic", "good morning"] },
+  panturrilha: { nome: "Panturrilha", medidas: ["panturrilha"], kw: ["panturrilha", "gêmeos", "gemeos", "calf"] },
+};
+const gruposDoTexto = (t) => { t = String(t || "").toLowerCase(); return Object.keys(GRUPOS).filter((g) => GRUPOS[g].kw.some((k) => t.includes(k))); };
+const gruposDaCarga = (c) => (c.grupo ? [c.grupo] : gruposDoTexto(c.exercicio));
+$("#sel-grupo").innerHTML = '<option value="">Automático</option>' + Object.entries(GRUPOS).map(([k, g]) => `<option value="${k}">${g.nome}</option>`).join("");
+
+// Formas (frente em x 0–200, costas deslocadas +220)
+const E = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"`;
+const P = (d) => `<path d="${d}"`;
+const R = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`;
+const DECO = [E(100, 32, 19, 22), R(91, 52, 18, 14, 5), E(40, 220, 8, 12), E(160, 220, 8, 12), E(82, 392, 13, 8), E(118, 392, 13, 8), R(80, 192, 40, 20, 9)];
+const FRENTE = [
+  ["ombros", E(63, 88, 16, 14)], ["ombros", E(137, 88, 16, 14)],
+  ["peito", P("M99 76 Q80 72 75 90 Q74 116 99 120 Z")], ["peito", P("M101 76 Q120 72 125 90 Q126 116 101 120 Z")],
+  ["biceps", E(55, 128, 10, 22)], ["biceps", E(145, 128, 10, 22)],
+  ["antebraco", E(47, 179, 9, 27)], ["antebraco", E(153, 179, 9, 27)],
+  ["abdomen", R(83, 122, 34, 70, 10)],
+  ["quadriceps", E(85, 254, 15, 44)], ["quadriceps", E(115, 254, 15, 44)],
+  ["panturrilha", E(83, 342, 10, 34)], ["panturrilha", E(117, 342, 10, 34)],
+];
+const COSTAS = [
+  ["trapezio", P("M100 56 L124 80 L100 114 L76 80 Z")],
+  ["ombros", E(63, 88, 16, 14)], ["ombros", E(137, 88, 16, 14)],
+  ["costas", P("M98 116 L77 86 Q69 104 74 132 Q80 160 98 170 Z")], ["costas", P("M102 116 L123 86 Q131 104 126 132 Q120 160 102 170 Z")],
+  ["triceps", E(55, 128, 10, 22)], ["triceps", E(145, 128, 10, 22)],
+  ["antebraco", E(47, 179, 9, 27)], ["antebraco", E(153, 179, 9, 27)],
+  ["lombar", R(86, 171, 28, 24, 7)],
+  ["gluteos", E(88, 216, 14, 17)], ["gluteos", E(112, 216, 14, 17)],
+  ["posteriores", E(86, 272, 14, 38)], ["posteriores", E(114, 272, 14, 38)],
+  ["panturrilha", E(84, 346, 11, 32)], ["panturrilha", E(116, 346, 11, 32)],
+];
+let grupoSel = null;
+const corDias = (d) => (d == null ? "rgba(138,164,200,.25)" : d <= 3 ? "#2563eb" : d <= 7 ? "#60a5fa" : d <= 14 ? "#facc15" : "#ef4444");
+
+function estadoGrupos() {
+  const est = {};
+  for (const g in GRUPOS) est[g] = { sessoes: [] };
+  dados.cargas.forEach((c) => gruposDaCarga(c).forEach((g) => est[g].sessoes.push({ data: c.data, txt: `${c.exercicio}: ${c.carga} kg × ${c.reps}`, carga: c })));
+  dados.treinosCasa.forEach((t) => {
+    const gs = new Set(gruposDoTexto(t.exercicios + " " + t.rotina));
+    gs.forEach((g) => est[g].sessoes.push({ data: t.data, txt: `Em casa: ${t.rotina}` }));
+  });
+  for (const g in est) {
+    est[g].sessoes.sort((a, b) => b.data.localeCompare(a.data));
+    const u = est[g].sessoes[0];
+    est[g].dias = u ? -diasAte(u.data) : null;
+  }
+  return est;
+}
+
+function renderCorpo() {
+  const est = estadoGrupos();
+  const forma = ([g, f], i) => `${f} class="musc ${g === grupoSel ? "sel" : ""}" data-grupo="${g}" fill="${corDias(est[g].dias)}" fill-opacity=".85"><title>${GRUPOS[g].nome}</title></${f.startsWith("<path") ? "path" : f.startsWith("<rect") ? "rect" : "ellipse"}>`;
+  const deco = DECO.map((d) => `${d} class="deco"/>`).join("");
+  $("#corpo").innerHTML = `
+    <g transform="translate(10,10)">${deco}${FRENTE.map(forma).join("")}<text class="lado" x="100" y="412">FRENTE</text></g>
+    <g transform="translate(230,10)">${deco}${COSTAS.map(forma).join("")}<text class="lado" x="100" y="412">COSTAS</text></g>`;
+  // painel lateral
+  const box = $("#info-musculo");
+  if (!grupoSel) {
+    const ordem = Object.keys(GRUPOS).sort((a, b) => (est[b].dias ?? 999) - (est[a].dias ?? 999));
+    const atrasados = ordem.filter((g) => est[g].dias == null || est[g].dias > 7).slice(0, 5);
+    box.innerHTML = `<span class="rot">Prioridades de treino</span><h3>Músculos esperando por você</h3>
+      <ul>${atrasados.map((g) => `<li><a href="#" data-ir="${g}" style="color:${corDias(est[g].dias) === "rgba(138,164,200,.25)" ? "var(--mut)" : corDias(est[g].dias)}">${GRUPOS[g].nome}</a> <span>${est[g].dias == null ? "sem registro" : est[g].dias + " dias"}</span></li>`).join("") || "<li>Tudo em dia! 💪</li>"}</ul>
+      <p class="nota">Os músculos são ligados aos exercícios pelo nome (ex.: "supino" → peito). Em Força você pode escolher o grupo manualmente.</p>`;
+    return;
+  }
+  const g = GRUPOS[grupoSel], e = est[grupoSel];
+  const ms = porData(dados.medidas);
+  const meds = g.medidas.map((k) => { const a = ms.filter((m) => m[k] != null); const u = a.at(-1), p = a.at(-2);
+    return u ? `<li>${CAMPOS_MEDIDA[k]}: <b>${u[k]} cm</b> ${p ? `<span>(${u[k] - p[k] >= 0 ? "+" : ""}${+(u[k] - p[k]).toFixed(1)} desde ${p.data})</span>` : ""}</li>` : ""; }).join("");
+  const cargas = e.sessoes.filter((s) => s.carga);
+  const melhor = cargas.reduce((m, s) => (!m || rm1(s.carga) > rm1(m.carga) ? s : m), null);
+  box.innerHTML = `<span class="rot">Grupo muscular</span><h3>${g.nome}</h3>
+    <div><span class="grande" style="color:${e.dias == null ? "var(--mut)" : corDias(e.dias)}">${e.dias == null ? "—" : e.dias === 0 ? "Hoje" : e.dias + "d"}</span>
+      <span class="nota"> ${e.dias == null ? "nenhum treino registrado" : e.dias === 0 ? "treinado hoje" : "desde o último treino"}</span></div>
+    ${melhor ? `<div class="nota">Melhor 1RM estimado: <b style="color:var(--azul2)">${rm1(melhor.carga)} kg</b> (${esc(melhor.carga.exercicio)})</div>` : ""}
+    ${meds ? `<div><span class="rot">Medidas</span><ul>${meds}</ul></div>` : ""}
+    <div><span class="rot">Últimos treinos</span><ul>${e.sessoes.slice(0, 5).map((s) => `<li>${esc(s.txt)} <span>${s.data}</span></li>`).join("") || "<li><span>Nenhum ainda</span></li>"}</ul></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-registrar="${grupoSel}">Registrar treino</button><button class="sec" data-ir="">Fechar</button></div>`;
+}
+$("#corpo").addEventListener("click", (e) => { const g = e.target.closest("[data-grupo]")?.dataset.grupo; if (!g) return; grupoSel = grupoSel === g ? null : g; renderCorpo(); });
+$("#info-musculo").addEventListener("click", (e) => {
+  const ir = e.target.closest("[data-ir]"); if (ir) { e.preventDefault(); grupoSel = ir.dataset.ir || null; renderCorpo(); return; }
+  const reg = e.target.closest("[data-registrar]"); if (!reg) return;
+  document.querySelector('nav button[data-aba="cargas"]').click();
+  $("#form-carga").grupo.value = reg.dataset.registrar; $("#form-carga").exercicio.focus();
+});
+
+// ---------- Arcada dentária (numeração FDI) ----------
+let denteSel = null;
+const SUP = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
+const INF = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
+const tamDente = (n) => { const t = n % 10; return t >= 6 ? [22, 19] : t >= 4 ? [16, 15] : t === 3 ? [13, 15] : [12, 13]; };
+const dentesDe = (b) => String(b.dentes || "").split(/[^0-9]+/).filter(Boolean).map(Number);
+function corDente(regs) {
+  if (!regs.length) return "rgba(231,239,251,.85)";
+  const p = regs[0].procedimento;
+  return p === "Canal" || p === "Extração" ? "#ef4444" : p === "Consulta/limpeza" ? "#3b82f6" : "#facc15";
+}
+function renderArcada() {
+  const regsDe = (n) => porData(dados.bucal).reverse().filter((b) => dentesDe(b).includes(n));
+  const desenha = (lista, cy, sup) => lista.map((n, i) => {
+    const ang = Math.PI * (sup ? 1.04 + (i / 15) * 0.92 : 0.96 - (i / 15) * 0.92);
+    const x = 150 + 118 * Math.cos(ang), y = cy + 92 * Math.sin(ang);
+    const [w, h] = tamDente(n), rot = (ang * 180) / Math.PI + 90;
+    const regs = regsDe(n), extr = regs[0]?.procedimento === "Extração";
+    return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
+      <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" class="dente-i ${n === denteSel ? "sel" : ""}" data-dente="${n}"
+        fill="${corDente(regs)}" ${extr ? 'fill-opacity=".25" stroke-dasharray="3 2"' : ""}><title>Dente ${n}</title></rect></g>`;
+  }).join("");
+  $("#arcada").innerHTML = `${desenha(SUP, 122, true)}${desenha(INF, 148, false)}
+    <text class="lado" x="150" y="112">SUPERIOR</text><text class="lado" x="150" y="166">INFERIOR</text>
+    <text class="lado" x="14" y="138" style="text-anchor:start">D</text><text class="lado" x="286" y="138" style="text-anchor:end">E</text>`;
+  const box = $("#info-dente");
+  if (!denteSel) {
+    const tratados = [...new Set(dados.bucal.flatMap(dentesDe))].sort((a, b) => a - b);
+    box.innerHTML = `<span class="rot">Arcada</span><h3>Seus dentes</h3>
+      <p class="nota">Numeração internacional (FDI): 1 e 2 = superior direito/esquerdo, 3 e 4 = inferior esquerdo/direito. D e E são o seu lado direito e esquerdo.</p>
+      <p>${tratados.length ? `Dentes com registro: <b>${tratados.join(", ")}</b>` : "Nenhum dente com registro ainda. Toque num dente para registrar."}</p>`;
+    return;
+  }
+  const regs = regsDe(denteSel);
+  box.innerHTML = `<span class="rot">Dente</span><h3>Dente ${denteSel}</h3>
+    <ul>${regs.map((b) => `<li>${esc(b.procedimento)} <span>${b.data}${b.profissional ? " · " + esc(b.profissional) : ""}</span>${b.obs ? `<br><span>${esc(b.obs)}</span>` : ""}</li>`).join("") || "<li><span>Nenhum registro</span></li>"}</ul>
+    <div style="display:flex;gap:8px"><button data-reg-dente="${denteSel}">Registrar neste dente</button><button class="sec" data-fecha-dente>Fechar</button></div>`;
+}
+$("#arcada").addEventListener("click", (e) => { const n = Number(e.target.dataset.dente); if (!n) return; denteSel = denteSel === n ? null : n; renderArcada(); });
+$("#info-dente").addEventListener("click", (e) => {
+  if (e.target.dataset.fechaDente !== undefined) { denteSel = null; renderArcada(); return; }
+  const n = e.target.dataset.regDente; if (!n) return;
+  $("#form-bucal").dentes.value = n; $("#form-bucal").procedimento.focus();
+  $("#form-bucal").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// ---------- Vacinas e doenças ----------
+// Intervalos usuais de reforço (meses) apenas como sugestão; confirme com o profissional de saúde.
+const VACINAS = { "Gripe (Influenza)": 12, "COVID-19": 12, "Tétano e difteria (dT)": 120, "Hepatite B": null, "Febre amarela": null, "Tríplice viral (sarampo, caxumba, rubéola)": null,
+  "HPV": null, "Pneumocócica": null, "Herpes zóster": null, "Dengue": null, "Meningocócica": null, "Hepatite A": null, "Varicela": null };
+$("#lista-vacinas").innerHTML = Object.keys(VACINAS).map((v) => `<option value="${v}">`).join("");
+const sugerirProxima = () => {
+  const f = $("#form-vacina"), m = VACINAS[f.vacina.value];
+  if (m && f.data.value && !f.proxima.value) { f.proxima.value = somaMeses(f.data.value, m); $("#dica-vacina").hidden = false;
+    $("#dica-vacina").textContent = `Próxima dose sugerida para daqui a ${m >= 24 ? m / 12 + " anos" : m + " meses"}. Ajuste conforme a orientação recebida.`; }
+};
+$("#form-vacina").vacina.onchange = sugerirProxima; $("#form-vacina").data.onchange = sugerirProxima;
+$("#form-vacina").onsubmit = (e) => {
+  e.preventDefault();
+  const v = formObj(e.target); v.id = uid(); for (const k in v) if (v[k] === "") delete v[k];
+  acao(() => dados.vacinas.push(v));
+  e.target.reset(); e.target.data.value = hoje(); $("#dica-vacina").hidden = true;
+};
+const SINTOMAS = ["Febre", "Tosse", "Coriza", "Dor de garganta", "Dor no corpo", "Dor de cabeça", "Cansaço", "Falta de ar", "Perda de olfato", "Náusea"];
+$("#sintomas").innerHTML = SINTOMAS.map((x) => `<label class="check"><input type="checkbox" value="${x}"> ${x}</label>`).join("");
+$("#form-doenca").onsubmit = (e) => {
+  e.preventDefault();
+  const d = formObj(e.target); d.id = uid(); for (const k in d) if (d[k] === "") delete d[k];
+  d.sintomas = [...document.querySelectorAll("#sintomas input:checked")].map((i) => i.value);
+  if (d.fim && d.fim < d.data) return alert("A data de fim é antes do início.");
+  acao(() => dados.doencas.push(d));
+  e.target.reset(); e.target.data.value = hoje();
+};
+const duracao = (d) => (d.fim ? -diasAte(d.data) + diasAte(d.fim) + 1 : null);
+function statusVacina(v) { if (!v.proxima) return ["", "—"]; const n = diasAte(v.proxima);
+  return n < 0 ? ["fora", `vencida há ${-n} dias`] : n <= 30 ? ["aviso-txt", `em ${n} dias`] : ["dentro", v.proxima.split("-").reverse().join("/")]; }
+function renderImune() {
+  const vs = porData(dados.vacinas), ds = porData(dados.doencas);
+  // só a dose mais recente de cada vacina define o próximo prazo
+  const ultimaDe = {}; vs.forEach((v) => (ultimaDe[v.vacina] = v));
+  const prazos = Object.values(ultimaDe).filter((v) => v.proxima);
+  const vencidas = prazos.filter((v) => diasAte(v.proxima) < 0), chegando = prazos.filter((v) => diasAte(v.proxima) >= 0 && diasAte(v.proxima) <= 30);
+  $("#resumo-vacinas").innerHTML = card(vs.length, "doses registradas") +
+    `<div class="card ${vencidas.length ? "alerta" : ""}"><b>${vencidas.length}</b><span>reforço(s) vencido(s)</span></div>` +
+    `<div class="card ${chegando.length ? "aviso" : ""}"><b>${chegando.length}</b><span>reforço(s) nos próximos 30 dias</span></div>`;
+  $("#tab-vacinas").innerHTML = "<tr><th>Data</th><th>Vacina</th><th>Dose</th><th>Próxima</th><th>Local/lote</th><th></th></tr>" +
+    vs.slice().reverse().map((v) => { const atual = ultimaDe[v.vacina] === v; const [c, t] = atual ? statusVacina(v) : ["", v.proxima ? "substituída" : "—"];
+      return `<tr><td>${v.data}</td><td>${esc(v.vacina)}</td><td>${esc(v.dose)}</td><td class="${c}">${t}</td><td>${esc(v.local)}</td><td>${btnDel("vacinas", v.id)}</td></tr>`; }).join("");
+  const ano = ds.filter((d) => diasAte(d.data) >= -365);
+  const dur = ano.map(duracao).filter((x) => x != null);
+  $("#resumo-doencas").innerHTML = card(ano.length, "episódios nos últimos 12 meses") + card(dur.length ? (dur.reduce((a, b) => a + b, 0) / dur.length).toFixed(1) + " dias" : "—", "duração média") +
+    card(ds.at(-1) ? `${-diasAte(ds.at(-1).data)} dias` : "—", ds.at(-1) ? `desde o último (${esc(ds.at(-1).tipo)})` : "sem registros");
+  const meses = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); meses.push(d.toISOString().slice(0, 7)); }
+  grafico("graf-doencas", "Episódios por mês", meses.map((m) => ({ x: NOMES_MES[+m.slice(5) - 1].slice(0, 3) + "/" + m.slice(2, 4), y: ds.filter((d) => d.data.startsWith(m)).length })), [], "bar",
+    { y: { ticks: { color: COR.mut, stepSize: 1, precision: 0 }, grid: { color: COR.grade }, beginAtZero: true } });
+  $("#tab-doencas").innerHTML = "<tr><th>Início</th><th>Fim</th><th>Dias</th><th>Tipo</th><th>Febre</th><th>Sintomas</th><th>Obs.</th><th></th></tr>" +
+    ds.slice().reverse().map((d) => `<tr><td>${d.data}</td><td>${d.fim || '<span class="aviso-txt">em curso</span>'}</td><td>${duracao(d) ?? ""}</td><td>${esc(d.tipo)}</td>
+      <td class="${d.febre >= 37.8 ? "fora" : ""}">${d.febre ? d.febre + " °C" : ""}</td><td style="white-space:normal">${esc((d.sintomas || []).join(", "))}</td><td style="white-space:normal">${esc(d.obs)}</td><td>${btnDel("doencas", d.id)}</td></tr>`).join("");
+  return { ultimaDe, vencidas, chegando, ano };
+}
+
+// ---------- Agenda ----------
+let calMes = hoje().slice(0, 7), calDia = null;
+const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function eventos() {
+  const ev = [];
+  const st = (d, feito) => (feito ? "feito" : diasAte(d) < 0 ? "alerta" : diasAte(d) <= 7 ? "aviso" : "");
+  const M = pessoa?.modulos || todosModulos();
+  if (M.agenda) dados.agenda.forEach((a) => ev.push({ data: a.data, txt: `${a.hora ? a.hora + " " : ""}${a.tipo}: ${a.titulo}`, cls: st(a.data, a.feito), ag: a }));
+  if (M.exames) dados.exames.forEach((x) => ev.push({ data: x.data, txt: `Exame: ${x.tipo}`, cls: "feito-ok" }));
+  if (M.bucal) {
+    dados.bucal.forEach((b) => ev.push({ data: b.data, txt: `Dentista: ${b.procedimento}`, cls: "feito-ok" }));
+    const bc = porData(dados.bucal), uc = bc.filter((b) => b.procedimento === "Consulta/limpeza").at(-1), ue = bc.filter((b) => b.procedimento === "Troca de escova").at(-1);
+    const marcada = (d) => dados.agenda.some((a) => a.tipo === "Dentista" && !a.feito && a.data >= hoje());
+    if (uc && !marcada()) { const d = somaMeses(uc.data, 6); ev.push({ data: d, txt: "Prazo: consulta no dentista", cls: st(d) || "aviso", auto: true }); }
+    if (ue) { const d = somaMeses(ue.data, 3); ev.push({ data: d, txt: "Prazo: trocar escova", cls: st(d), auto: true }); }
+  }
+  if (M.imune) {
+    const ultimaDe = {}; porData(dados.vacinas).forEach((v) => (ultimaDe[v.vacina] = v));
+    dados.vacinas.forEach((v) => ev.push({ data: v.data, txt: `Vacina: ${v.vacina}${v.dose ? " (" + v.dose + ")" : ""}`, cls: "feito-ok" }));
+    Object.values(ultimaDe).filter((v) => v.proxima).forEach((v) => ev.push({ data: v.proxima, txt: `Reforço: ${v.vacina}`, cls: st(v.proxima) || "", auto: true }));
+    dados.doencas.forEach((d) => {
+      const fim = d.fim || hoje(); const x = new Date(d.data + "T12:00:00");
+      for (let i = 0; i < 31 && x.toISOString().slice(0, 10) <= fim; i++, x.setDate(x.getDate() + 1))
+        ev.push({ data: x.toISOString().slice(0, 10), txt: `${d.tipo}${i === 0 ? " (início)" : ""}`, cls: "doenca" });
+    });
+  }
+  if (M.cargas) { const dias = {}; dados.cargas.forEach((c) => (dias[c.data] = (dias[c.data] || 0) + 1)); for (const d in dias) ev.push({ data: d, txt: `Treino (${dias[d]} exerc.)`, cls: "treino" }); }
+  if (M.casa) dados.treinosCasa.forEach((t) => ev.push({ data: t.data, txt: `Em casa: ${t.rotina}`, cls: "treino" }));
+  return ev;
+}
+function renderAgenda() {
+  const ev = eventos(), porDia = {};
+  ev.forEach((e) => (porDia[e.data] ||= []).push(e));
+  const ordem = { alerta: 0, aviso: 1, "": 2, "feito-ok": 3, doenca: 4, feito: 5, treino: 6 };
+  Object.values(porDia).forEach((l) => l.sort((a, b) => ordem[a.cls] - ordem[b.cls]));
+  const [ano, mes] = calMes.split("-").map(Number);
+  $("#cal-titulo").textContent = `${NOMES_MES[mes - 1]} ${ano}`;
+  const ini = new Date(ano, mes - 1, 1), desloc = (ini.getDay() + 6) % 7;
+  let html = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((d) => `<div class="cal-sem">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(ano, mes - 1, 1 - desloc + i, 12), iso = d.toISOString().slice(0, 10);
+    if (i >= 35 && d.getMonth() !== mes - 1) break;
+    const l = porDia[iso] || [];
+    html += `<div class="cal-dia ${d.getMonth() !== mes - 1 ? "fora-mes" : ""} ${iso === hoje() ? "hoje" : ""} ${iso === calDia ? "sel" : ""}" data-dia="${iso}">
+      <span class="n">${d.getDate()}</span>${l.slice(0, 3).map((e) => `<span class="ev ${e.cls === "feito-ok" ? "" : e.cls}" title="${esc(e.txt)}">${esc(e.txt)}</span>`).join("")}${l.length > 3 ? `<span class="nota">+${l.length - 3}</span>` : ""}</div>`;
+  }
+  $("#cal-grade").innerHTML = html;
+  // dia selecionado
+  if (calDia) {
+    const l = porDia[calDia] || [];
+    $("#cal-dia-titulo").textContent = `Dia ${calDia.split("-").reverse().join("/")}`;
+    $("#cal-dia").innerHTML = `<ul class="lista-ev">${l.map(itemEv).join("") || '<li class="nota">Nada neste dia.</li>'}</ul>`;
+  } else { $("#cal-dia-titulo").textContent = "Marcar compromisso"; $("#cal-dia").innerHTML = ""; }
+  // próximos e atrasados
+  const pend = ev.filter((e) => (e.ag && !e.ag.feito) || e.auto).filter((e) => diasAte(e.data) <= 60).sort((a, b) => a.data.localeCompare(b.data));
+  $("#cal-lista").innerHTML = `<ul class="lista-ev">${pend.map(itemEv).join("") || '<li class="nota">Nada marcado para os próximos 60 dias.</li>'}</ul>`;
+}
+function itemEv(e) {
+  const quando = diasAte(e.data) === 0 ? "hoje" : diasAte(e.data) < 0 ? `há ${-diasAte(e.data)} dias` : `em ${diasAte(e.data)} dias`;
+  const acoes = e.ag ? `${e.ag.feito ? "" : `<button class="sec" data-feito="${e.ag.id}">Feito</button>`}<button data-del="agenda" data-id="${e.ag.id}">✕</button>` : "";
+  return `<li><span class="ev ${e.cls === "feito-ok" ? "" : e.cls}">${esc(e.txt)}<br><small>${e.data.split("-").reverse().join("/")} · ${quando}</small></span>${acoes}</li>`;
+}
+const mudaMes = (n) => { const [a, m] = calMes.split("-").map(Number); const d = new Date(a, m - 1 + n, 1, 12); calMes = d.toISOString().slice(0, 7); renderAgenda(); };
+$("#cal-ant").onclick = () => mudaMes(-1);
+$("#cal-prox").onclick = () => mudaMes(1);
+$("#cal-hoje").onclick = () => { calMes = hoje().slice(0, 7); calDia = hoje(); $("#form-agenda").data.value = calDia; renderAgenda(); };
+$("#cal-grade").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-dia]")?.dataset.dia; if (!d) return;
+  calDia = calDia === d ? null : d; if (calDia) $("#form-agenda").data.value = d; renderAgenda();
+});
+$("#form-agenda").onsubmit = (e) => {
+  e.preventDefault();
+  const a = formObj(e.target); a.id = uid(); if (!a.hora) delete a.hora;
+  acao(() => dados.agenda.push(a));
+  e.target.titulo.value = ""; e.target.hora.value = "";
+};
+document.addEventListener("click", (e) => {
+  const id = e.target.dataset?.feito; if (!id) return;
+  acao(() => { const a = dados.agenda.find((x) => x.id === id); if (a) a.feito = true; });
+});
 
 // ---------- Excluir ----------
 document.addEventListener("click", (e) => {
@@ -430,22 +798,39 @@ function renderTudo() {
   const uImc = ultimoDe("peso")[0];
   const foraLista = nomesPainel.filter((n) => foraRef(ultimo[n]));
   const proxCons = ultCons ? somaMeses(ultCons.data, 6) : null;
+  const M = pessoa?.modulos || todosModulos();
+  const imu = renderImune();
+  const anos = idade(dados.perfil.nascimento);
+  const menor = anos !== "" && anos < 18;
   $("#kpis").innerHTML = [
-    kpi("Peso", 0, " kg", "peso", true),
-    card2("IMC", uImc && dados.perfil.altura ? imc(uImc) : "—", dados.perfil.altura ? "pela altura do perfil" : "informe a altura no perfil"),
-    kpi("% gordura", 0, "%", "gordura", true),
-    kpi("Braço D", 0, " cm", "bracoD", false),
-    card2("Sono (7 dias)", s7.length ? fmtH(med(s7, "horas")) : "—", s7.length ? `qualidade ${med(s7, "qualidade").toFixed(1)}/5` : "sem registro", "", s7.length && med(s7, "horas") < 7 ? "aviso" : ""),
-    card2("Treino em casa", (porSemana[semana(hoje())] || 0) + " min", "nesta semana"),
-    card2("Exames", foraLista.length ? foraLista.length + " fora" : nomesPainel.length ? "Tudo ok" : "—", foraLista.length ? "da referência" : nomesPainel.length ? "nos últimos resultados" : "sem exames", "", foraLista.length ? "alerta" : ""),
-    card2("Dentista", proxCons ? (diasAte(proxCons) < 0 ? "Atrasado" : diasAte(proxCons) + " dias") : "—", proxCons ? "próxima consulta " + proxCons : "registre a última consulta", "", proxCons && diasAte(proxCons) < 30 ? (diasAte(proxCons) < 0 ? "alerta" : "aviso") : ""),
-  ].join("");
+    M.medidas && kpi("Peso", 0, " kg", "peso", true),
+    M.medidas && card2("IMC", menor ? "—" : uImc && dados.perfil.altura ? imc(uImc) : "—", menor ? "IMC de adulto não vale para menores de 18" : dados.perfil.altura ? "pela altura do perfil" : "informe a altura no perfil"),
+    M.medidas && kpi("% gordura", 0, "%", "gordura", true),
+    M.medidas && kpi("Braço D", 0, " cm", "bracoD", false),
+    M.sono && card2("Sono (7 dias)", s7.length ? fmtH(med(s7, "horas")) : "—", s7.length ? `qualidade ${med(s7, "qualidade").toFixed(1)}/5` : "sem registro", "", s7.length && med(s7, "horas") < 7 ? "aviso" : ""),
+    M.casa && card2("Treino em casa", (porSemana[semana(hoje())] || 0) + " min", "nesta semana"),
+    M.exames && card2("Exames", foraLista.length ? foraLista.length + " fora" : nomesPainel.length ? "Tudo ok" : "—", foraLista.length ? "da referência" : nomesPainel.length ? "nos últimos resultados" : "sem exames", "", foraLista.length ? "alerta" : ""),
+    M.bucal && card2("Dentista", proxCons ? (diasAte(proxCons) < 0 ? "Atrasado" : diasAte(proxCons) + " dias") : "—", proxCons ? "próxima consulta " + proxCons : "registre a última consulta", "", proxCons && diasAte(proxCons) < 30 ? (diasAte(proxCons) < 0 ? "alerta" : "aviso") : ""),
+    M.imune && (() => { const u = porData(dados.vacinas).at(-1); return card2("Última vacina", u ? esc(u.vacina.split(" (")[0]) : "—", u ? `em ${u.data}${imu.vencidas.length ? " · " + imu.vencidas.length + " reforço vencido" : ""}` : "sem registro", "", imu.vencidas.length ? "alerta" : imu.chegando.length ? "aviso" : ""); })(),
+    M.imune && card2("Doenças (12 meses)", imu.ano.length, imu.ano.length ? "episódios registrados" : "nenhum episódio", "", imu.ano.length >= 4 ? "aviso" : ""),
+  ].filter(Boolean).join("");
   const al = [];
-  foraLista.forEach((n) => al.push(["alerta", `${n}: ${ultimo[n].valor} ${ultimo[n].unidade || ""} (${ultimo[n].refMin != null && ultimo[n].valor < ultimo[n].refMin ? "abaixo" : "acima"} da referência)`]));
-  if (proxCons && diasAte(proxCons) < 0) al.push(["alerta", `Consulta no dentista atrasada desde ${proxCons}`]);
+  if (M.exames) foraLista.forEach((n) => al.push(["alerta", `${n}: ${ultimo[n].valor} ${ultimo[n].unidade || ""} (${ultimo[n].refMin != null && ultimo[n].valor < ultimo[n].refMin ? "abaixo" : "acima"} da referência)`]));
+  if (!M.bucal) {} else if (proxCons && diasAte(proxCons) < 0) al.push(["alerta", `Consulta no dentista atrasada desde ${proxCons}`]);
   else if (proxCons && diasAte(proxCons) < 30) al.push(["aviso", `Consulta no dentista em ${diasAte(proxCons)} dias`]);
-  if (s7.length && med(s7, "horas") < 7) al.push(["aviso", `Média de sono abaixo de 7h nos últimos 7 dias (${fmtH(med(s7, "horas"))})`]);
-  if (!dados.perfil.nascimento || !dados.perfil.altura) al.push(["aviso", "Complete seu perfil (nascimento e altura) para calcular idade e IMC"]);
+  if (M.imune) { imu.vencidas.forEach((v) => al.push(["alerta", `Reforço vencido: ${v.vacina} (desde ${v.proxima})`])); imu.chegando.forEach((v) => al.push(["aviso", `Reforço de ${v.vacina} em ${diasAte(v.proxima)} dias`])); }
+  if (M.sono && s7.length && med(s7, "horas") < 7) al.push(["aviso", `Média de sono abaixo de 7h nos últimos 7 dias (${fmtH(med(s7, "horas"))})`]);
+  if (!dados.perfil.nascimento || !dados.perfil.altura) al.push(["aviso", "Complete o perfil (nascimento e altura) para calcular idade e IMC"]);
   $("#alertas").innerHTML = al.length ? al.map(([c, t]) => `<p class="${c === "alerta" ? "fora" : "nota aviso"}">${c === "alerta" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("") : '<p class="nota">Nada pendente. 💪</p>';
+  $("#bloco-peso").hidden = !M.medidas || !ms.some((m) => m.peso != null);
   grafico("graf-geral", "Peso (kg)", ms.filter((m) => m.peso != null).map((m) => ({ x: m.data, y: m.peso })));
+  renderCorpo();
+  renderArcada();
+  renderAgenda();
+  // agenda na visão geral
+  if (M.agenda) {
+    const pend = eventos().filter((e) => e.ag && !e.ag.feito && diasAte(e.data) <= 7);
+    const extra = pend.map((e) => `<p class="${e.cls === "alerta" ? "fora" : "nota aviso"}">${e.cls === "alerta" ? "⚠" : "📅"} ${esc(e.txt)} (${e.data.split("-").reverse().join("/")})</p>`).join("");
+    if (extra) $("#alertas").innerHTML = extra + ($("#alertas").innerHTML.includes("Nada pendente") ? "" : $("#alertas").innerHTML);
+  }
 }
