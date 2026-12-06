@@ -255,15 +255,35 @@
         <div class="tabela"><table id="tab-vacinas"></table></div>
 
         <h2>Gripes, resfriados e outras doenças</h2>
-        <form id="form-doenca" class="grade">
-          <label>Início <input type="date" name="data" required></label>
-          <label>Fim <input type="date" name="fim"></label>
-          <label>Tipo <select name="tipo"><option>Gripe</option><option>Resfriado</option><option>COVID-19</option><option>Dengue</option><option>Virose</option><option>Sinusite</option><option>Alergia</option><option>Outro</option></select></label>
-          <label>Febre máx. (°C) <input type="number" step="0.1" name="febre"></label>
-          <div class="larga modulos" id="sintomas"></div>
-          <label class="larga">Observações <input name="obs" placeholder="remédios, atestado, quem mais pegou..."></label>
-          <button type="submit">Registrar episódio</button>
+        <form id="form-doenca" class="rapido">
+          <div class="campo"><span class="rot">Começou</span>
+            <div class="pills" data-campo="inicio"><button type="button" data-v="0" class="on">Hoje</button><button type="button" data-v="-1">Ontem</button><button type="button" data-v="-2">Anteontem</button><button type="button" data-v="-7">Há 1 semana</button></div>
+            <input type="date" name="data" required></div>
+          <div class="campo"><span class="rot">Já passou?</span>
+            <div class="pills" data-campo="fimRapido"><button type="button" data-v="" class="on">Ainda doente</button><button type="button" data-v="0">Melhorei hoje</button><button type="button" data-v="-1">Ontem</button></div>
+            <input type="date" name="fim"></div>
+          <div class="campo"><span class="rot">O que foi</span>
+            <div class="pills" data-campo="tipo"><button type="button" class="on">Gripe</button><button type="button">Resfriado</button><button type="button">COVID-19</button><button type="button">Dengue</button><button type="button">Virose</button><button type="button">Sinusite</button><button type="button">Garganta</button><button type="button">Alergia</button><button type="button">Outro</button></div></div>
+          <div class="campo"><span class="rot">Febre</span>
+            <div class="pills" data-campo="febre"><button type="button" data-v="" class="on">Não teve</button><button type="button" data-v="37.5">37,5</button><button type="button" data-v="38">38</button><button type="button" data-v="38.5">38,5</button><button type="button" data-v="39">39</button><button type="button" data-v="39.5">39,5+</button></div></div>
+          <div class="campo"><span class="rot">Sintomas</span><div class="pills multi" data-campo="sintomas" id="sintomas"></div></div>
+          <div class="campo"><span class="rot">Remédios tomados</span><div class="pills multi" id="remedios-op"></div>
+            <div id="remedios-sel"></div>
+            <div class="mini"><input id="novo-remedio" placeholder="Outro remédio (opcional)"><button type="button" class="sec" id="btn-novo-remedio">+ Adicionar</button></div></div>
+          <div class="campo"><span class="rot">Atendimento</span>
+            <div class="pills" data-campo="atendimento"><button type="button" class="on">Não procurei</button><button type="button">SUS (UBS/UPA)</button><button type="button">Particular</button><button type="button">Convênio</button><button type="button">Telemedicina</button><button type="button">Farmácia</button></div></div>
+          <div id="bloco-atend" hidden>
+            <div class="campo"><span class="rot">Médico(a)</span><div class="pills" data-campo="medico" id="medicos-op"></div>
+              <details class="mini-form"><summary>+ Cadastrar médico(a)</summary>
+                <div class="grade"><label>Nome <input id="med-nome"></label><label>CRM <input id="med-crm" inputmode="numeric"></label><label>UF <input id="med-uf" maxlength="2" placeholder="SP"></label>
+                  <label>Especialidade <input id="med-esp" list="lista-esp"></label><button type="button" id="btn-novo-medico">Salvar médico(a)</button></div></details></div>
+            <div class="campo"><span class="rot">Recebeu</span>
+              <div class="pills multi" data-campo="receitas"><button type="button">Receita simples</button><button type="button">Receita controlada</button><button type="button">Pedido de exames</button><button type="button">Atestado</button><button type="button">Retorno marcado</button></div></div>
+          </div>
+          <label class="larga">Observações (opcional) <input name="obs"></label>
+          <button type="submit" class="grande-btn">Salvar episódio</button>
         </form>
+        <datalist id="lista-esp"><option>Clínico geral</option><option>Pediatra</option><option>Otorrino</option><option>Infectologista</option><option>Pneumologista</option><option>Cardiologista</option><option>Dermatologista</option><option>Ginecologista</option></datalist>
         <div id="resumo-doencas" class="cards"></div>
         <canvas id="graf-doencas"></canvas>
         <div class="tabela"><table id="tab-doencas"></table></div>

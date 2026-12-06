@@ -14,7 +14,7 @@ const todosModulos = () => Object.fromEntries(Object.keys(MODULOS).map((k) => [k
 let dados = null;
 const graficos = {};
 
-const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [], sono: [], treinosCasa: [], bucal: [], agenda: [], vacinas: [], doencas: [] });
+const vazio = () => ({ versao: 1, perfil: {}, medidas: [], cargas: [], exames: [], sono: [], treinosCasa: [], bucal: [], agenda: [], vacinas: [], doencas: [], medicos: [] });
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -112,7 +112,7 @@ async function abrirPessoa(id) {
     ids.arquivo = await criarArquivo(pessoa.arquivo, ids.pasta, JSON.stringify(dados, null, 2));
   }
   localStorage.setItem("pessoaAtiva", id);
-  grupoSel = null; denteSel = null;
+  grupoSel = null; denteSel = null; remSel = [];
   status("Conectado");
   renderPessoas(); aplicarModulos(); renderTudo(); listarBackups();
 }
@@ -551,15 +551,90 @@ $("#form-vacina").onsubmit = (e) => {
   acao(() => dados.vacinas.push(v));
   e.target.reset(); e.target.data.value = hoje(); $("#dica-vacina").hidden = true;
 };
-const SINTOMAS = ["Febre", "Tosse", "Coriza", "Dor de garganta", "Dor no corpo", "Dor de cabeça", "Cansaço", "Falta de ar", "Perda de olfato", "Náusea"];
-$("#sintomas").innerHTML = SINTOMAS.map((x) => `<label class="check"><input type="checkbox" value="${x}"> ${x}</label>`).join("");
+const SINTOMAS = ["Tosse", "Coriza", "Nariz entupido", "Dor de garganta", "Dor no corpo", "Dor de cabeça", "Cansaço", "Calafrio", "Falta de ar", "Perda de olfato", "Náusea", "Diarreia", "Dor de ouvido"];
+$("#sintomas").innerHTML = SINTOMAS.map((x) => `<button type="button">${x}</button>`).join("");
+// Remédios comuns com doses e frequências prontas para tocar
+const REMEDIOS = {
+  Dipirona: ["500 mg", "1 g", "20 gotas", "40 gotas"], Paracetamol: ["500 mg", "750 mg", "1 g", "gotas"], Ibuprofeno: ["200 mg", "400 mg", "600 mg"],
+  Amoxicilina: ["500 mg", "875 mg"], Azitromicina: ["500 mg"], Loratadina: ["10 mg"], Xarope: ["5 ml", "10 ml", "15 ml"], "Soro nasal": ["2 jatos", "lavagem"],
+  "Vitamina C": ["500 mg", "1 g"], Nimesulida: ["100 mg"], "Pastilha p/ garganta": ["1 un"],
+};
+const FREQS = ["4/4h", "6/6h", "8/8h", "12/12h", "1x/dia", "Se precisar"];
+let remSel = []; // [{nome, dose, freq, dias}]
+const pillsHtml = (lista, atual, extra = "") => lista.map((v) => `<button type="button" ${extra} data-v="${esc(v)}" class="${v === atual ? "on" : ""}">${esc(v)}</button>`).join("");
+function remediosConhecidos() {
+  const usados = dados ? dados.doencas.flatMap((d) => (d.remedios || []).map((r) => r.nome)) : [];
+  return [...new Set([...usados.reverse(), ...Object.keys(REMEDIOS)])];
+}
+function dosesDe(nome) {
+  const usadas = dados ? dados.doencas.flatMap((d) => (d.remedios || []).filter((r) => r.nome === nome).map((r) => r.dose)).filter(Boolean) : [];
+  return [...new Set([...(REMEDIOS[nome] || []), ...usadas])];
+}
+function renderRemedios() {
+  $("#remedios-op").innerHTML = remediosConhecidos().map((n) => `<button type="button" data-rem="${esc(n)}" class="${remSel.some((r) => r.nome === n) ? "on" : ""}">${esc(n)}</button>`).join("");
+  $("#remedios-sel").innerHTML = remSel.map((r, i) => `<div class="rem" data-i="${i}"><b>💊 ${esc(r.nome)}</b>
+    <div class="pills" data-k="dose">${pillsHtml(dosesDe(r.nome), r.dose)}</div>
+    <div class="pills" data-k="freq">${pillsHtml(FREQS, r.freq)}</div>
+    <span class="passo"><button type="button" class="sec" data-dias="-1">−</button><span>${r.dias} dia${r.dias > 1 ? "s" : ""}</span><button type="button" class="sec" data-dias="1">+</button></span></div>`).join("");
+}
+$("#remedios-op").addEventListener("click", (e) => {
+  const n = e.target.dataset.rem; if (!n) return;
+  const i = remSel.findIndex((r) => r.nome === n);
+  if (i >= 0) remSel.splice(i, 1); else remSel.push({ nome: n, dose: dosesDe(n)[0] || "", freq: "6/6h", dias: 3 });
+  renderRemedios();
+});
+$("#remedios-sel").addEventListener("click", (e) => {
+  const box = e.target.closest(".rem"); if (!box) return; const r = remSel[box.dataset.i];
+  if (e.target.dataset.dias) { r.dias = Math.max(1, r.dias + Number(e.target.dataset.dias)); return renderRemedios(); }
+  const k = e.target.closest(".pills")?.dataset.k; if (k && e.target.dataset.v !== undefined) { r[k] = e.target.dataset.v; renderRemedios(); }
+});
+$("#btn-novo-remedio").onclick = () => {
+  const n = $("#novo-remedio").value.trim(); if (!n) return;
+  if (!remSel.some((r) => r.nome === n)) remSel.push({ nome: n, dose: "", freq: "6/6h", dias: 3 });
+  $("#novo-remedio").value = ""; renderRemedios();
+};
+// Médicos guardados para reaproveitar
+function renderMedicos(sel) {
+  $("#medicos-op").innerHTML = (dados?.medicos || []).map((m) => `<button type="button" data-v="${m.id}" class="${m.id === sel ? "on" : ""}">${esc(m.nome)}<small style="opacity:.7"> · CRM ${esc(m.crm)}${m.uf ? "/" + esc(m.uf) : ""}</small></button>`).join("") ||
+    '<span class="nota">Nenhum médico cadastrado ainda.</span>';
+}
+$("#btn-novo-medico").onclick = async () => {
+  const m = { id: uid(), nome: $("#med-nome").value.trim(), crm: $("#med-crm").value.trim(), uf: $("#med-uf").value.trim().toUpperCase(), esp: $("#med-esp").value.trim() };
+  if (!m.nome) return alert("Informe o nome.");
+  dados.medicos.push(m); ["#med-nome", "#med-crm", "#med-uf", "#med-esp"].forEach((x) => ($(x).value = ""));
+  $(".mini-form").open = false; renderMedicos(m.id);
+  try { await salvar(); } catch (x) { erro(x); }
+};
+// Botões de escolha única / múltipla
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".pills[data-campo] > button"); if (!b) return;
+  const g = b.parentElement;
+  if (g.classList.contains("multi")) b.classList.toggle("on");
+  else { const ja = b.classList.contains("on"); g.querySelectorAll("button").forEach((x) => x.classList.remove("on")); if (!(ja && g.dataset.campo === "medico")) b.classList.add("on"); }
+  const f = $("#form-doenca");
+  if (g.dataset.campo === "inicio") f.data.value = somaDias(hoje(), Number(b.dataset.v));
+  if (g.dataset.campo === "fimRapido") f.fim.value = b.dataset.v === "" ? "" : somaDias(hoje(), Number(b.dataset.v));
+  if (g.dataset.campo === "atendimento") $("#bloco-atend").hidden = ["Não procurei", "Farmácia"].includes(b.textContent);
+});
+const somaDias = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const pillVal = (campo) => { const b = document.querySelector(`#form-doenca .pills[data-campo="${campo}"] button.on`); return b ? (b.dataset.v ?? b.textContent) : ""; };
+const pillVals = (campo) => [...document.querySelectorAll(`#form-doenca .pills[data-campo="${campo}"] button.on`)].map((b) => b.textContent);
+function resetDoenca() {
+  const f = $("#form-doenca"); f.reset(); f.data.value = hoje(); remSel = [];
+  f.querySelectorAll(".pills[data-campo]").forEach((g) => { g.querySelectorAll("button").forEach((b) => b.classList.remove("on")); if (!g.classList.contains("multi") && g.dataset.campo !== "medico") g.querySelector("button")?.classList.add("on"); });
+  $("#bloco-atend").hidden = true; renderRemedios(); renderMedicos();
+}
 $("#form-doenca").onsubmit = (e) => {
   e.preventDefault();
-  const d = formObj(e.target); d.id = uid(); for (const k in d) if (d[k] === "") delete d[k];
-  d.sintomas = [...document.querySelectorAll("#sintomas input:checked")].map((i) => i.value);
+  const f = e.target;
+  const d = { id: uid(), data: f.data.value, tipo: pillVal("tipo"), sintomas: pillVals("sintomas"), remedios: remSel.map((r) => ({ ...r })), atendimento: pillVal("atendimento") };
+  if (f.fim.value) d.fim = f.fim.value;
+  const fe = pillVal("febre"); if (fe) { d.febre = Number(fe); d.sintomas.unshift("Febre"); }
+  if (!$("#bloco-atend").hidden) { const m = pillVal("medico"); if (m) d.medicoId = m; d.receitas = pillVals("receitas"); }
+  if (f.obs.value.trim()) d.obs = f.obs.value.trim();
   if (d.fim && d.fim < d.data) return alert("A data de fim é antes do início.");
   acao(() => dados.doencas.push(d));
-  e.target.reset(); e.target.data.value = hoje();
+  resetDoenca();
 };
 const duracao = (d) => (d.fim ? -diasAte(d.data) + diasAte(d.fim) + 1 : null);
 function statusVacina(v) { if (!v.proxima) return ["", "—"]; const n = diasAte(v.proxima);
@@ -583,9 +658,15 @@ function renderImune() {
   const meses = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); meses.push(d.toISOString().slice(0, 7)); }
   grafico("graf-doencas", "Episódios por mês", meses.map((m) => ({ x: NOMES_MES[+m.slice(5) - 1].slice(0, 3) + "/" + m.slice(2, 4), y: ds.filter((d) => d.data.startsWith(m)).length })), [], "bar",
     { y: { ticks: { color: COR.mut, stepSize: 1, precision: 0 }, grid: { color: COR.grade }, beginAtZero: true } });
-  $("#tab-doencas").innerHTML = "<tr><th>Início</th><th>Fim</th><th>Dias</th><th>Tipo</th><th>Febre</th><th>Sintomas</th><th>Obs.</th><th></th></tr>" +
-    ds.slice().reverse().map((d) => `<tr><td>${d.data}</td><td>${d.fim || '<span class="aviso-txt">em curso</span>'}</td><td>${duracao(d) ?? ""}</td><td>${esc(d.tipo)}</td>
-      <td class="${d.febre >= 37.8 ? "fora" : ""}">${d.febre ? d.febre + " °C" : ""}</td><td style="white-space:normal">${esc((d.sintomas || []).join(", "))}</td><td style="white-space:normal">${esc(d.obs)}</td><td>${btnDel("doencas", d.id)}</td></tr>`).join("");
+  const medico = (id) => dados.medicos.find((m) => m.id === id);
+  $("#tab-doencas").innerHTML = "<tr><th>Início</th><th>Fim</th><th>Dias</th><th>Tipo</th><th>Febre</th><th>Sintomas</th><th>Remédios</th><th>Atendimento</th><th></th></tr>" +
+    ds.slice().reverse().map((d) => { const m = medico(d.medicoId);
+      return `<tr><td>${d.data}</td><td>${d.fim ? d.fim + "" : '<button class="sec" data-curou="' + d.id + '">Melhorei hoje</button>'}</td><td>${duracao(d) ?? ""}</td><td>${esc(d.tipo)}</td>
+      <td class="${d.febre >= 37.8 ? "fora" : ""}">${d.febre ? d.febre + " °C" : "—"}</td><td style="white-space:normal">${esc((d.sintomas || []).join(", "))}</td>
+      <td style="white-space:normal">${(d.remedios || []).map((r) => `${esc(r.nome)} <span class="nota">${esc(r.dose)} ${esc(r.freq)} · ${r.dias}d</span>`).join("<br>")}</td>
+      <td style="white-space:normal">${esc(d.atendimento || "")}${m ? `<br><span class="nota">${esc(m.nome)} · CRM ${esc(m.crm)}${m.uf ? "/" + esc(m.uf) : ""}</span>` : ""}${d.receitas?.length ? `<br><span class="nota">${esc(d.receitas.join(", "))}</span>` : ""}${d.obs ? `<br><span class="nota">${esc(d.obs)}</span>` : ""}</td>
+      <td>${btnDel("doencas", d.id)}</td></tr>`; }).join("");
+  renderRemedios(); renderMedicos(pillVal("medico"));
   return { ultimaDe, vencidas, chegando, ano };
 }
 
@@ -666,6 +747,7 @@ $("#form-agenda").onsubmit = (e) => {
   e.target.titulo.value = ""; e.target.hora.value = "";
 };
 document.addEventListener("click", (e) => {
+  const c = e.target.dataset?.curou; if (c) return acao(() => { const d = dados.doencas.find((x) => x.id === c); if (d) d.fim = hoje(); });
   const id = e.target.dataset?.feito; if (!id) return;
   acao(() => { const a = dados.agenda.find((x) => x.id === id); if (a) a.feito = true; });
 });

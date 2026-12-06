@@ -203,4 +203,25 @@ button.perigo { color: var(--vermelho); border-color: rgba(239,68,68,.5); }
 @media (max-width: 860px) { .ev.doenca { height: 6px; } }
 .aviso-txt { color: var(--amarelo); font-weight: 600; }
 .card.aviso { border-color: rgba(250,204,21,.5); }
+
+
+/* Formulário rápido com botões */
+.rapido { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.campo { display: flex; flex-direction: column; gap: 6px; }
+.campo > input[type=date] { max-width: 200px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills button { background: var(--bg2); border: 1px solid var(--borda); color: var(--txt); font-weight: 500; padding: 8px 13px; border-radius: 999px; min-height: 38px; }
+.pills button:hover { border-color: var(--azul); filter: none; }
+.pills button.on { background: linear-gradient(180deg, var(--azul), var(--azul-esc)); border-color: transparent; color: #fff; font-weight: 700; }
+.pills[data-campo=febre] button.on:not([data-v=""]) { background: linear-gradient(180deg, #ef4444, #b91c1c); }
+.rem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--bg2); border: 1px solid var(--borda); border-left: 3px solid var(--amarelo); border-radius: 10px; padding: 8px; margin-top: 6px; }
+.rem b { min-width: 110px; }
+.rem .pills button { padding: 5px 10px; min-height: 32px; font-size: .85rem; }
+.passo { display: inline-flex; align-items: center; gap: 4px; }
+.passo button { padding: 4px 10px; }
+.mini { display: flex; gap: 6px; margin-top: 6px; }
+.mini input { flex: 1; min-width: 0; }
+.mini-form summary { cursor: pointer; color: var(--azul2); font-size: .85rem; margin-top: 6px; }
+.grande-btn { padding: 12px 18px; font-size: 1rem; align-self: flex-start; }
+@media (max-width: 860px) { .grande-btn { align-self: stretch; } }
 [hidden] { display: none !important; }
