@@ -12,7 +12,13 @@
 </head>
 <body>
   <header>
-    <h1>Gladiador Hub Life</h1>
+    <div class="marca"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
+        <path d="M32 4 L56 13 V31 C56 46 45 56 32 60 C19 56 8 46 8 31 V13 Z" fill="url(#g)"/>
+        <path d="M32 12 L35.5 17 V40 H28.5 V17 Z" fill="#e7effb"/>
+        <path d="M22 41 H42" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+        <path d="M32 43 V50" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="32" cy="52" r="3" fill="#ef4444"/></svg>
+      <h1>Gladiador <span>Hub Life</span></h1></div>
     <div>
       <span id="status">Desconectado</span>
       <button id="btn-login">Entrar com Google</button>
@@ -20,25 +26,44 @@
     </div>
   </header>
 
-  <main>
-    <section id="bloqueado">
-      <p>Faça login com a sua conta Google para ver e editar os dados. Nada é guardado neste site: tudo fica numa pasta do seu Google Drive.</p>
+      <section id="bloqueado">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
+        <path d="M32 4 L56 13 V31 C56 46 45 56 32 60 C19 56 8 46 8 31 V13 Z" fill="url(#g)"/>
+        <path d="M32 12 L35.5 17 V40 H28.5 V17 Z" fill="#e7effb"/>
+        <path d="M22 41 H42" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+        <path d="M32 43 V50" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="32" cy="52" r="3" fill="#ef4444"/></svg>
+      <h2>Seu painel de saúde e força</h2>
+      <p>Medidas, cargas, sono, exames e saúde bucal num só lugar, com gráficos de evolução.</p>
+      <button id="btn-login2">Entrar com Google</button>
+      <p class="cadeado">🔒 Nada é guardado neste site: seus dados ficam numa pasta do seu Google Drive.</p>
     </section>
 
-    <div id="app" hidden>
+    <div id="app" class="layout" hidden>
       <nav>
-        <button data-aba="perfil" class="ativa">Perfil</button>
-        <button data-aba="medidas">Medidas</button>
-        <button data-aba="cargas">Força</button>
-        <button data-aba="casa">Em casa</button>
-        <button data-aba="sono">Sono</button>
-        <button data-aba="exames">Exames</button>
-        <button data-aba="bucal">Saúde bucal</button>
-        <button data-aba="backup">Backup</button>
+        <button data-aba="geral" class="ativa"><span class="ic">◉</span>Visão geral</button>
+        <button data-aba="perfil"><span class="ic">👤</span>Perfil</button>
+        <button data-aba="medidas"><span class="ic">📏</span>Medidas</button>
+        <button data-aba="cargas"><span class="ic">🏋️</span>Força</button>
+        <button data-aba="casa"><span class="ic">🏠</span>Em casa</button>
+        <button data-aba="sono"><span class="ic">🌙</span>Sono</button>
+        <button data-aba="exames"><span class="ic">🩸</span>Exames</button>
+        <button data-aba="bucal"><span class="ic">🦷</span>Saúde bucal</button>
+        <button data-aba="backup"><span class="ic">☁️</span>Backup</button>
       </nav>
+      <main>
+      <!-- VISÃO GERAL -->
+      <section class="aba" id="aba-geral">
+        <h2>Visão geral</h2>
+        <div id="kpis" class="cards"></div>
+        <h2>Atenção</h2>
+        <div id="alertas"></div>
+        <h2>Evolução do peso</h2>
+        <canvas id="graf-geral"></canvas>
+      </section>
 
       <!-- PERFIL -->
-      <section class="aba" id="aba-perfil">
+      <section class="aba" id="aba-perfil" hidden>
         <h2>Perfil</h2>
         <form id="form-perfil" class="grade">
           <label>Nome <input name="nome"></label>
@@ -80,7 +105,7 @@
         </form>
         <label>Gráfico: <select id="sel-medida"></select></label>
         <canvas id="graf-medidas"></canvas>
-        <table id="tab-medidas"></table>
+        <div class="tabela"><table id="tab-medidas"></table></div>
       </section>
 
       <!-- CARGAS -->
@@ -97,14 +122,14 @@
         <datalist id="lista-exercicios"></datalist>
         <label>Exercício: <select id="sel-exercicio"></select></label>
         <canvas id="graf-cargas"></canvas>
-        <table id="tab-cargas"></table>
+        <div class="tabela"><table id="tab-cargas"></table></div>
       </section>
 
       <!-- EXAMES -->
       <section class="aba" id="aba-exames" hidden>
         <h2>Painel de exames de sangue</h2>
         <p class="nota">Último resultado de cada item, comparado com a referência e com o exame anterior.</p>
-        <table id="painel-sangue"></table>
+        <div class="tabela"><table id="painel-sangue"></table></div>
 
         <h2>Registrar exame</h2>
         <form id="form-exame">
@@ -113,10 +138,10 @@
             <label>Tipo <input name="tipo" placeholder="Hemograma, lipidograma..." required></label>
             <label>Laboratório <input name="laboratorio"></label>
           </div>
-          <table id="tab-itens-exame"><thead><tr><th>Item</th><th>Valor</th><th>Unidade</th><th>Ref. mín</th><th>Ref. máx</th><th></th></tr></thead><tbody></tbody></table>
+          <div class="tabela"><table id="tab-itens-exame"><thead><tr><th>Item</th><th>Valor</th><th>Unidade</th><th>Ref. mín</th><th>Ref. máx</th><th></th></tr></thead><tbody></tbody></table></div>
           <button type="button" id="btn-add-item" class="sec">+ Item</button>
           <button type="button" id="btn-preset-sangue" class="sec">Preencher itens do exame de sangue</button>
-          <p class="nota">Referências pré-preenchidas são valores típicos para adultos; confira e use as do seu laudo. Itens sem valor são ignorados.</p>
+          <p class="nota aviso">Referências pré-preenchidas são valores típicos para adultos; confira e use as do seu laudo. Itens sem valor são ignorados.</p>
           <label class="larga">Observações <input name="obs"></label>
           <button type="submit">Salvar exame</button>
         </form>
@@ -140,7 +165,7 @@
         </form>
         <div id="resumo-casa" class="cards"></div>
         <canvas id="graf-casa"></canvas>
-        <table id="tab-casa"></table>
+        <div class="tabela"><table id="tab-casa"></table></div>
       </section>
 
       <!-- SONO -->
@@ -158,7 +183,7 @@
         </form>
         <div id="resumo-sono" class="cards"></div>
         <canvas id="graf-sono"></canvas>
-        <table id="tab-sono"></table>
+        <div class="tabela"><table id="tab-sono"></table></div>
       </section>
 
       <!-- SAÚDE BUCAL -->
@@ -187,7 +212,7 @@
           <label class="larga">Observações <input name="obs" placeholder="dente, achados, recomendações..."></label>
           <button type="submit">Registrar</button>
         </form>
-        <table id="tab-bucal"></table>
+        <div class="tabela"><table id="tab-bucal"></table></div>
       </section>
 
       <!-- BACKUP -->
@@ -199,8 +224,8 @@
         <label>Importar JSON <input type="file" id="inp-importar" accept=".json"></label>
         <ul id="lista-backups"></ul>
       </section>
+      </main>
     </div>
-  </main>
   <script src="app.js"></script>
 </body>
 </html>

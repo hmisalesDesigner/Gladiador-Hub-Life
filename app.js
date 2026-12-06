@@ -15,7 +15,7 @@ const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hoje = () => new Date().toISOString().slice(0, 10);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const status = (t) => ($("#status").textContent = t);
+const status = (t) => { $("#status").textContent = t; $("#status").classList.toggle("on", !!token); };
 
 // ---------- Login ----------
 window.addEventListener("load", () => {
@@ -36,7 +36,7 @@ window.addEventListener("load", () => {
   };
   iniciar();
 });
-$("#btn-login").onclick = () => {
+$("#btn-login").onclick = $("#btn-login2").onclick = () => {
   if (CFG.CLIENT_ID.includes("COLE_AQUI")) return alert("Falta configurar o Client ID do Google em config.js (veja o README).");
   tokenClient?.requestAccessToken();
 };
@@ -149,12 +149,15 @@ document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
 const formObj = (f) => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, f.elements[k].type === "number" && v !== "" ? Number(v) : v]));
 const porData = (a) => [...a].sort((x, y) => x.data.localeCompare(y.data));
 
+const COR = { azul: "#3b82f6", azul2: "#60a5fa", amarelo: "#facc15", vermelho: "#ef4444", txt: "#e7effb", mut: "#8aa4c8", grade: "rgba(138,164,200,.12)" };
 function grafico(id, rotulo, pontos, extras = [], tipo = "line", escalasExtra = {}) {
   graficos[id]?.destroy();
   graficos[id] = new Chart(document.getElementById(id), {
     type: tipo,
-    data: { labels: pontos.map((p) => p.x), datasets: [{ label: rotulo, data: pontos.map((p) => p.y), borderColor: "#e4572e", backgroundColor: "#e4572e", tension: 0.25 }, ...extras] },
-    options: { plugins: { legend: { labels: { color: "#e8ecf1" } } }, scales: { x: { ticks: { color: "#8a94a3" } }, y: { ticks: { color: "#8a94a3" } }, ...escalasExtra } },
+    data: { labels: pontos.map((p) => p.x), datasets: [{ label: rotulo, data: pontos.map((p) => p.y), borderColor: COR.azul, borderWidth: 3, pointRadius: 4,
+      backgroundColor: tipo === "bar" ? COR.azul : "rgba(59,130,246,.15)", fill: tipo !== "bar", borderRadius: 6, tension: 0.35 }, ...extras] },
+    options: { plugins: { legend: { labels: { color: COR.txt, usePointStyle: true } } },
+      scales: { x: { ticks: { color: COR.mut }, grid: { color: COR.grade } }, y: { ticks: { color: COR.mut }, grid: { color: COR.grade } }, ...escalasExtra } },
   });
 }
 function idade(n) {
@@ -287,6 +290,18 @@ const somaMeses = (d, m) => { const x = new Date(d + "T12:00:00"); x.setMonth(x.
 const diasAte = (d) => Math.round((new Date(d + "T12:00:00") - new Date(hoje() + "T12:00:00")) / 864e5);
 const card = (titulo, texto) => `<div class="card"><b>${titulo}</b><span>${texto}</span></div>`;
 
+// Posição do valor numa barra: faixa normal ocupa 20%–80%
+function faixa(r) {
+  const a = r.refMin, b = r.refMax;
+  if (a == null && b == null) return "";
+  let pos;
+  if (a != null && b != null) pos = 20 + ((r.valor - a) / (b - a || 1)) * 60;
+  else if (b != null) pos = (r.valor / (b || 1)) * 80;
+  else pos = 20 + ((r.valor - a) / (a || 1)) * 60;
+  pos = Math.max(2, Math.min(98, pos));
+  return `<div class="faixa"><i class="${foraRef(r) ? "fora" : ""}" style="left:${pos}%"></i></div>`;
+}
+
 // ---------- Excluir ----------
 document.addEventListener("click", (e) => {
   const d = e.target.dataset;
@@ -328,7 +343,7 @@ function renderTudo() {
   const ke = $("#sel-exercicio").value;
   const cs = porData(dados.cargas.filter((c) => c.exercicio === ke));
   grafico("graf-cargas", "Carga (kg)", cs.map((c) => ({ x: c.data, y: c.carga })),
-    [{ label: "1RM estimado", data: cs.map(rm1), borderColor: "#3fb27f", backgroundColor: "#3fb27f", borderDash: [5, 5], tension: 0.25 }]);
+    [{ label: "1RM estimado", data: cs.map(rm1), borderColor: COR.amarelo, backgroundColor: COR.amarelo, borderDash: [5, 5], tension: 0.25 }]);
   $("#tab-cargas").innerHTML = "<tr><th>Data</th><th>Exercício</th><th>Carga</th><th>Reps</th><th>Séries</th><th>1RM est.</th><th></th></tr>" +
     porData(dados.cargas).reverse().map((c) => `<tr><td>${c.data}</td><td>${esc(c.exercicio)}</td><td>${c.carga}</td><td>${c.reps}</td><td>${c.series ?? ""}</td><td>${rm1(c)}</td><td>${btnDel("cargas", c.id)}</td></tr>`).join("");
 
@@ -339,7 +354,7 @@ function renderTudo() {
   const ki = $("#sel-item-exame").value;
   const pts = porData(dados.exames).flatMap((x) => x.resultados.filter((r) => r.nome === ki && typeof r.valor === "number").map((r) => ({ x: x.data, y: r.valor, r })));
   const ref = pts.at(-1)?.r || {};
-  const linhaRef = (v, n) => (v != null ? [{ label: n, data: pts.map(() => v), borderColor: "#8a94a3", borderDash: [4, 4], pointRadius: 0 }] : []);
+  const linhaRef = (v, n) => (v != null ? [{ label: n, data: pts.map(() => v), borderColor: COR.vermelho, borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, fill: false }] : []);
   grafico("graf-exames", ki ? `${ki}${ref.unidade ? " (" + ref.unidade + ")" : ""}` : "—", pts, [...linhaRef(ref.refMin, "Ref. mín"), ...linhaRef(ref.refMax, "Ref. máx")]);
   $("#lista-exames").innerHTML = porData(dados.exames).reverse().map((x) => `<div class="exame"><b>${x.data} · ${esc(x.tipo)}</b> ${esc(x.laboratorio)} ${btnDel("exames", x.id)}
     <table><tr><th>Item</th><th>Valor</th><th>Referência</th></tr>${x.resultados.map((r) => `<tr><td>${esc(r.nome)}</td>
@@ -357,13 +372,13 @@ function renderTudo() {
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
   });
   $("#painel-sangue").innerHTML = nomesPainel.length
-    ? "<tr><th>Item</th><th>Último</th><th>Referência</th><th>Situação</th><th>Tendência</th><th>Data</th></tr>" + nomesPainel.map((n) => {
+    ? "<tr><th>Item</th><th>Último</th><th>Faixa</th><th>Referência</th><th>Situação</th><th>Tendência</th><th>Data</th></tr>" + nomesPainel.map((n) => {
         const r = ultimo[n], temRef = r.refMin != null || r.refMax != null;
-        const sit = !temRef ? "—" : foraRef(r) ? (r.refMin != null && r.valor < r.refMin ? "Abaixo" : "Acima") : "Normal";
+        const sit = !temRef ? '<span class="selo sem">Sem ref.</span>' : foraRef(r) ? (r.refMin != null && r.valor < r.refMin ? '<span class="selo baixo">Abaixo</span>' : '<span class="selo alto">Acima</span>') : '<span class="selo ok">Normal</span>';
         const tend = r.anterior == null ? "" : r.valor > r.anterior ? `▲ de ${r.anterior}` : r.valor < r.anterior ? `▼ de ${r.anterior}` : "= igual";
-        return `<tr><td>${esc(n)}</td><td class="${foraRef(r) ? "fora" : temRef ? "dentro" : ""}">${r.valor} ${esc(r.unidade)}</td>
+        return `<tr><td>${esc(n)}</td><td class="${foraRef(r) ? "fora" : temRef ? "dentro" : ""}">${r.valor} ${esc(r.unidade)}</td><td>${faixa(r)}</td>
           <td>${r.refMin != null && r.refMax != null ? r.refMin + " – " + r.refMax : r.refMin != null ? "≥ " + r.refMin : r.refMax != null ? "≤ " + r.refMax : ""}</td>
-          <td class="${foraRef(r) ? "fora" : temRef ? "dentro" : ""}">${sit}</td><td>${tend}</td><td>${r.data}</td></tr>`;
+          <td>${sit}</td><td>${tend}</td><td>${r.data}</td></tr>`;
       }).join("")
     : "<tr><td class='nota'>Nenhum exame com valores numéricos ainda.</td></tr>";
 
@@ -382,8 +397,8 @@ function renderTudo() {
   // sono
   const sn = porData(dados.sono);
   grafico("graf-sono", "Horas dormidas", sn.map((n) => ({ x: n.data, y: n.horas })),
-    [{ label: "Qualidade (1-5)", data: sn.map((n) => n.qualidade), borderColor: "#3fb27f", backgroundColor: "#3fb27f", yAxisID: "y2", tension: 0.25 }],
-    "line", { y2: { position: "right", min: 0, max: 5, ticks: { color: "#3fb27f" }, grid: { drawOnChartArea: false } } });
+    [{ label: "Qualidade (1-5)", data: sn.map((n) => n.qualidade), borderColor: COR.amarelo, backgroundColor: COR.amarelo, yAxisID: "y2", fill: false, tension: 0.25 }],
+    "line", { y2: { position: "right", min: 0, max: 5, ticks: { color: COR.amarelo }, grid: { drawOnChartArea: false } } });
   const s7 = sn.filter((n) => diasAte(n.data) >= -7);
   const med = (a, k) => (a.length ? a.reduce((x, n) => x + n[k], 0) / a.length : 0);
   $("#resumo-sono").innerHTML = s7.length
@@ -402,4 +417,35 @@ function renderTudo() {
   $("#resumo-bucal").innerHTML = prazo(ultCons, 6, "consulta/limpeza") + prazo(ultEsc, 3, "troca de escova");
   $("#tab-bucal").innerHTML = "<tr><th>Data</th><th>Procedimento</th><th>Profissional</th><th>Obs.</th><th></th></tr>" +
     bc.slice().reverse().map((b) => `<tr><td>${b.data}</td><td>${esc(b.procedimento)}</td><td>${esc(b.profissional)}</td><td>${esc(b.obs)}</td><td>${btnDel("bucal", b.id)}</td></tr>`).join("");
+  // visão geral
+  const ms = porData(dados.medidas);
+  const ultimoDe = (k) => { const a = ms.filter((m) => m[k] != null); return [a.at(-1), a.at(-2)]; };
+  const kpi = (rot, val, unid, k, menorMelhor) => {
+    const [u, p] = ultimoDe(k); if (!u) return card2(rot, "—", "sem registro");
+    const d = p ? +(u[k] - p[k]).toFixed(1) : null;
+    const badge = d == null || d === 0 ? "" : `<span class="delta ${(d > 0) === menorMelhor ? "sobe" : ""}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</span>`;
+    return card2(rot, `${u[k]}${unid}`, `em ${u.data}`, badge);
+  };
+  const card2 = (rot, val, sub, extra = "", cls = "") => `<div class="card ${cls}"><span class="rot">${rot}</span><b>${val}</b>${extra}<span>${sub}</span></div>`;
+  const uImc = ultimoDe("peso")[0];
+  const foraLista = nomesPainel.filter((n) => foraRef(ultimo[n]));
+  const proxCons = ultCons ? somaMeses(ultCons.data, 6) : null;
+  $("#kpis").innerHTML = [
+    kpi("Peso", 0, " kg", "peso", true),
+    card2("IMC", uImc && dados.perfil.altura ? imc(uImc) : "—", dados.perfil.altura ? "pela altura do perfil" : "informe a altura no perfil"),
+    kpi("% gordura", 0, "%", "gordura", true),
+    kpi("Braço D", 0, " cm", "bracoD", false),
+    card2("Sono (7 dias)", s7.length ? fmtH(med(s7, "horas")) : "—", s7.length ? `qualidade ${med(s7, "qualidade").toFixed(1)}/5` : "sem registro", "", s7.length && med(s7, "horas") < 7 ? "aviso" : ""),
+    card2("Treino em casa", (porSemana[semana(hoje())] || 0) + " min", "nesta semana"),
+    card2("Exames", foraLista.length ? foraLista.length + " fora" : nomesPainel.length ? "Tudo ok" : "—", foraLista.length ? "da referência" : nomesPainel.length ? "nos últimos resultados" : "sem exames", "", foraLista.length ? "alerta" : ""),
+    card2("Dentista", proxCons ? (diasAte(proxCons) < 0 ? "Atrasado" : diasAte(proxCons) + " dias") : "—", proxCons ? "próxima consulta " + proxCons : "registre a última consulta", "", proxCons && diasAte(proxCons) < 30 ? (diasAte(proxCons) < 0 ? "alerta" : "aviso") : ""),
+  ].join("");
+  const al = [];
+  foraLista.forEach((n) => al.push(["alerta", `${n}: ${ultimo[n].valor} ${ultimo[n].unidade || ""} (${ultimo[n].refMin != null && ultimo[n].valor < ultimo[n].refMin ? "abaixo" : "acima"} da referência)`]));
+  if (proxCons && diasAte(proxCons) < 0) al.push(["alerta", `Consulta no dentista atrasada desde ${proxCons}`]);
+  else if (proxCons && diasAte(proxCons) < 30) al.push(["aviso", `Consulta no dentista em ${diasAte(proxCons)} dias`]);
+  if (s7.length && med(s7, "horas") < 7) al.push(["aviso", `Média de sono abaixo de 7h nos últimos 7 dias (${fmtH(med(s7, "horas"))})`]);
+  if (!dados.perfil.nascimento || !dados.perfil.altura) al.push(["aviso", "Complete seu perfil (nascimento e altura) para calcular idade e IMC"]);
+  $("#alertas").innerHTML = al.length ? al.map(([c, t]) => `<p class="${c === "alerta" ? "fora" : "nota aviso"}">${c === "alerta" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("") : '<p class="nota">Nada pendente. 💪</p>';
+  grafico("graf-geral", "Peso (kg)", ms.filter((m) => m.peso != null).map((m) => ({ x: m.data, y: m.peso })));
 }
