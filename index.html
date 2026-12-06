@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Saúde & Força</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Saúde & Força</h1>
+    <div>
+      <span id="status">Desconectado</span>
+      <button id="btn-login">Entrar com Google</button>
+      <button id="btn-logout" hidden>Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="bloqueado">
+      <p>Faça login com a sua conta Google para ver e editar os dados. Nada é guardado neste site: tudo fica numa pasta do seu Google Drive.</p>
+    </section>
+
+    <div id="app" hidden>
+      <nav>
+        <button data-aba="perfil" class="ativa">Perfil</button>
+        <button data-aba="medidas">Medidas</button>
+        <button data-aba="cargas">Força</button>
+        <button data-aba="exames">Exames</button>
+        <button data-aba="backup">Backup</button>
+      </nav>
+
+      <!-- PERFIL -->
+      <section class="aba" id="aba-perfil">
+        <h2>Perfil</h2>
+        <form id="form-perfil" class="grade">
+          <label>Nome <input name="nome"></label>
+          <label>Data de nascimento <input type="date" name="nascimento"></label>
+          <label>Idade <input name="idade" readonly></label>
+          <label>Sexo <select name="sexo"><option></option><option>Masculino</option><option>Feminino</option></select></label>
+          <label>Tipo sanguíneo
+            <select name="tipoSanguineo"><option></option>
+              <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+              <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+          <label>Altura (cm) <input type="number" step="0.1" name="altura"></label>
+          <label>Biotipo <select name="biotipo"><option></option><option>Ectomorfo</option><option>Mesomorfo</option><option>Endomorfo</option></select></label>
+          <label class="larga">Alergias / condições <textarea name="condicoes"></textarea></label>
+          <label class="larga">Medicamentos / suplementos <textarea name="medicamentos"></textarea></label>
+          <button type="submit">Salvar perfil</button>
+        </form>
+      </section>
+
+      <!-- MEDIDAS -->
+      <section class="aba" id="aba-medidas" hidden>
+        <h2>Peso e medidas</h2>
+        <form id="form-medida" class="grade">
+          <label>Data <input type="date" name="data" required></label>
+          <label>Peso (kg) <input type="number" step="0.1" name="peso"></label>
+          <label>% gordura <input type="number" step="0.1" name="gordura"></label>
+          <label>Pescoço (cm) <input type="number" step="0.1" name="pescoco"></label>
+          <label>Ombros (cm) <input type="number" step="0.1" name="ombros"></label>
+          <label>Peito (cm) <input type="number" step="0.1" name="peito"></label>
+          <label>Braço D (cm) <input type="number" step="0.1" name="bracoD"></label>
+          <label>Braço E (cm) <input type="number" step="0.1" name="bracoE"></label>
+          <label>Antebraço (cm) <input type="number" step="0.1" name="antebraco"></label>
+          <label>Cintura (cm) <input type="number" step="0.1" name="cintura"></label>
+          <label>Quadril (cm) <input type="number" step="0.1" name="quadril"></label>
+          <label>Coxa D (cm) <input type="number" step="0.1" name="coxaD"></label>
+          <label>Coxa E (cm) <input type="number" step="0.1" name="coxaE"></label>
+          <label>Panturrilha (cm) <input type="number" step="0.1" name="panturrilha"></label>
+          <label class="larga">Observações <input name="obs"></label>
+          <button type="submit">Adicionar</button>
+        </form>
+        <label>Gráfico: <select id="sel-medida"></select></label>
+        <canvas id="graf-medidas"></canvas>
+        <table id="tab-medidas"></table>
+      </section>
+
+      <!-- CARGAS -->
+      <section class="aba" id="aba-cargas" hidden>
+        <h2>Força (cargas)</h2>
+        <form id="form-carga" class="grade">
+          <label>Data <input type="date" name="data" required></label>
+          <label>Exercício <input name="exercicio" list="lista-exercicios" required></label>
+          <label>Carga (kg) <input type="number" step="0.5" name="carga" required></label>
+          <label>Repetições <input type="number" name="reps" required></label>
+          <label>Séries <input type="number" name="series"></label>
+          <button type="submit">Adicionar</button>
+        </form>
+        <datalist id="lista-exercicios"></datalist>
+        <label>Exercício: <select id="sel-exercicio"></select></label>
+        <canvas id="graf-cargas"></canvas>
+        <table id="tab-cargas"></table>
+      </section>
+
+      <!-- EXAMES -->
+      <section class="aba" id="aba-exames" hidden>
+        <h2>Exames</h2>
+        <form id="form-exame">
+          <div class="grade">
+            <label>Data <input type="date" name="data" required></label>
+            <label>Tipo <input name="tipo" placeholder="Hemograma, lipidograma..." required></label>
+            <label>Laboratório <input name="laboratorio"></label>
+          </div>
+          <table id="tab-itens-exame"><thead><tr><th>Item</th><th>Valor</th><th>Unidade</th><th>Ref. mín</th><th>Ref. máx</th><th></th></tr></thead><tbody></tbody></table>
+          <button type="button" id="btn-add-item">+ Item</button>
+          <label class="larga">Observações <input name="obs"></label>
+          <button type="submit">Salvar exame</button>
+        </form>
+        <datalist id="lista-itens"></datalist>
+        <label>Evolução do item: <select id="sel-item-exame"></select></label>
+        <canvas id="graf-exames"></canvas>
+        <div id="lista-exames"></div>
+      </section>
+
+      <!-- BACKUP -->
+      <section class="aba" id="aba-backup" hidden>
+        <h2>Backup</h2>
+        <p>A cada salvamento o arquivo principal é atualizado e uma cópia diária é guardada na pasta <b id="nome-pasta"></b> do seu Drive (subpasta <i>backups</i>).</p>
+        <button id="btn-backup">Criar backup agora</button>
+        <button id="btn-exportar">Baixar JSON</button>
+        <label>Importar JSON <input type="file" id="inp-importar" accept=".json"></label>
+        <ul id="lista-backups"></ul>
+      </section>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Nunca versionar dados pessoais
+*.json
+!package.json
