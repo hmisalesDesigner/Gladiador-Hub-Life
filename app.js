@@ -506,8 +506,12 @@ function renderCorpo() {
   if (!grupoSel) {
     const ordem = Object.keys(GRUPOS).sort((a, b) => (est[b].dias ?? 999) - (est[a].dias ?? 999));
     const atrasados = ordem.filter((g) => est[g].dias == null || est[g].dias > 7).slice(0, 6);
+    const tile = (n, rot, cor) => `<div class="tile-m"><b style="color:${cor}">${n}</b><span>${rot}</span></div>`;
     box.innerHTML = `<span class="rot">Prioridades de treino</span><h3>Músculos esperando por você</h3>
-      <ul class="lista-musc">${atrasados.map((g) => `<li><a href="#" data-ir="${g}"><i style="background:${corDias(est[g].dias)}"></i>${GRUPOS[g].nome}</a> <span>${est[g].dias == null ? "sem registro" : est[g].dias + " dias"}</span></li>`).join("") || "<li>Tudo em dia! 💪</li>"}</ul>
+      <div class="tiles-m">${tile(emDia, "em dia", "var(--azul2)")}${tile(cont[2], "atenção", "var(--amarelo)")}${tile(cont[3] + sem, "parados", "var(--vermelho)")}</div>
+      <ul class="lista-musc">${atrasados.map((g) => { const d = est[g].dias, pct = d == null ? 100 : Math.min(100, Math.round((d / 21) * 100));
+        return `<li><a href="#" data-ir="${g}"><i style="background:${corDias(d)}"></i>${GRUPOS[g].nome}<span>${d == null ? "sem registro" : d + " dias"}</span></a>
+          <div class="barra-m"><s style="width:${pct}%;background:${d == null ? "#475569" : corDias(d)}"></s></div></li>`; }).join("") || "<li>Tudo em dia! 💪</li>"}</ul>
       <p class="nota">Clique num músculo do mapa para ver medidas e cargas. Os exercícios são ligados aos músculos pelo nome (ex.: "supino" → peito); em Força dá para escolher o grupo manualmente.</p>`;
     return;
   }
