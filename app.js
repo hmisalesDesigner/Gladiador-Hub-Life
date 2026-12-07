@@ -224,8 +224,8 @@ function estadoBotao(b, est) {
 // Unidades e faixas plausíveis dos campos numéricos
 const FAIXA_CAMPO = {
   altura: [50, 250, "cm"], peso: [2, 300, "kg"], gordura: [2, 70, "%"], pescoco: [20, 70, "cm"], ombros: [60, 180, "cm"], peito: [40, 180, "cm"],
-  bracoD: [10, 70, "cm"], bracoE: [10, 70, "cm"], antebraco: [10, 50, "cm"], cintura: [40, 200, "cm"], quadril: [50, 200, "cm"],
-  coxaD: [25, 100, "cm"], coxaE: [25, 100, "cm"], panturrilha: [15, 70, "cm"], carga: [0, 500, "kg"], reps: [1, 100, ""], series: [1, 20, ""],
+  bracoD: [10, 70, "cm"], bracoE: [10, 70, "cm"], antebracoD: [10, 50, "cm"], antebracoE: [10, 50, "cm"], cintura: [40, 200, "cm"], quadril: [50, 200, "cm"],
+  coxaD: [25, 100, "cm"], coxaE: [25, 100, "cm"], panturrilhaD: [15, 70, "cm"], panturrilhaE: [15, 70, "cm"], carga: [0, 500, "kg"], reps: [1, 100, ""], series: [1, 20, ""],
   duracao: [1, 600, "min"], rpe: [1, 10, ""], despertares: [0, 30, ""],
 };
 function checaCampo(i) {
@@ -346,15 +346,53 @@ $("#form-perfil").onsubmit = async (e) => {
 $("#form-perfil").nascimento.onchange = (e) => ($("#form-perfil").idade.value = idade(e.target.value));
 
 // ---------- Medidas ----------
-const CAMPOS_MEDIDA = { peso: "Peso (kg)", imc: "IMC", gordura: "% gordura", pescoco: "Pescoço", ombros: "Ombros", peito: "Peito", bracoD: "Braço D", bracoE: "Braço E", antebraco: "Antebraço", cintura: "Cintura", quadril: "Quadril", coxaD: "Coxa D", coxaE: "Coxa E", panturrilha: "Panturrilha" };
+const CAMPOS_MEDIDA = { peso: "Peso (kg)", imc: "IMC", gordura: "% gordura", pescoco: "Pescoço", ombros: "Ombros", peito: "Peito", bracoD: "Braço D", bracoE: "Braço E", antebracoD: "Antebraço D", antebracoE: "Antebraço E", cintura: "Cintura", quadril: "Quadril", coxaD: "Coxa D", coxaE: "Coxa E", panturrilhaD: "Panturrilha D", panturrilhaE: "Panturrilha E" };
 $("#form-medida").onsubmit = (e) => {
   e.preventDefault();
   const m = formObj(e.target); m.id = uid();
   for (const k in m) if (m[k] === "") delete m[k];
+  if (m.gordura == null) { const est = gorduraNavy(m); if (est != null) { m.gordura = est; m.gorduraEstimada = "US Navy"; } }
   acao(() => dados.medidas.push(m));
-  e.target.reset(); e.target.data.value = hoje();
+  e.target.reset(); e.target.data.value = hoje(); previaGordura();
 };
+$("#form-medida").addEventListener("input", previaGordura);
 const imc = (m) => (m.peso && dados.perfil.altura ? +(m.peso / (dados.perfil.altura / 100) ** 2).toFixed(1) : undefined);
+
+// Antebraço e panturrilha passaram a ter lado D e E: o valor antigo (um campo só) vira o lado direito.
+function migrarMedidas(d) {
+  for (const m of d.medidas || []) for (const k of ["antebraco", "panturrilha"])
+    if (m[k] != null) { if (m[k + "D"] == null) m[k + "D"] = m[k]; delete m[k]; }
+}
+// % de gordura estimada pelo método da Marinha dos EUA (US Navy), medidas em cm.
+function gorduraNavy(m, perfil = dados.perfil) {
+  const h = +perfil.altura, pe = +m.pescoco, ci = +m.cintura, qu = +m.quadril;
+  if (!h || !pe || !ci) return null;
+  let v;
+  if (perfil.sexo === "Feminino") { if (!qu || ci + qu - pe <= 0) return null; v = 495 / (1.29579 - 0.35004 * Math.log10(ci + qu - pe) + 0.221 * Math.log10(h)) - 450; }
+  else if (perfil.sexo === "Masculino") { if (ci - pe <= 0) return null; v = 495 / (1.0324 - 0.19077 * Math.log10(ci - pe) + 0.15456 * Math.log10(h)) - 450; }
+  else return null;
+  return v > 2 && v < 70 ? +v.toFixed(1) : null;
+}
+// Valor medido tem prioridade; sem ele, usa a estimativa.
+const comEstimativa = (m) => { if (m.gordura != null) return m; const e = gorduraNavy(m); return e == null ? m : { ...m, gordura: e, gorduraEstimada: "US Navy" }; };
+// Faixa saudável por sexo e idade (Gallagher et al., 2000)
+function faixaGordura(sexo, anos) {
+  if (!sexo || anos === "" || anos < 20) return null;
+  const T = sexo === "Feminino" ? [[39, 21, 32], [59, 23, 33], [200, 24, 35]] : [[39, 8, 19], [59, 11, 21], [200, 13, 24]];
+  const [ate, min, max] = T.find((t) => anos <= t[0]);
+  return { min, max, txt: `${sexo === "Feminino" ? "mulheres" : "homens"} ${ate === 39 ? "20 a 39" : ate === 59 ? "40 a 59" : "60+"} anos` };
+}
+function previaGordura() {
+  const f = $("#form-medida"), i = f.gordura, m = formObj(f);
+  for (const k in m) if (m[k] === "") delete m[k];
+  const e = gorduraNavy(m);
+  i.placeholder = e != null ? `≈ ${e}` : "";
+  let n = $("#nota-gordura");
+  const falta = !dados?.perfil?.altura ? "a altura no Perfil" : !dados.perfil.sexo ? "o sexo no Perfil" : dados.perfil.sexo === "Feminino" ? "pescoço, cintura e quadril" : "pescoço e cintura";
+  n.innerHTML = e != null
+    ? `Deixando <b>Gordura</b> vazio, salvo a estimativa de <b>${e}%</b> pelo método da Marinha dos EUA. Se você medir (bioimpedância, adipômetro ou DEXA), digite o valor: ele tem prioridade.`
+    : `Deixe <b>Gordura</b> vazio para o site estimar pelo método da Marinha dos EUA. Para isso, preencha ${falta}.`;
+}
 
 // ---------- Cargas ----------
 $("#form-carga").onsubmit = (e) => {
@@ -482,12 +520,12 @@ const GRUPOS = {
   ombros: { nome: "Ombros", medidas: ["ombros"], kw: ["desenvolvimento", "elevação lateral", "elevacao lateral", "elevação frontal", "elevacao frontal", "militar", "arnold", "pike", "crucifixo inverso"] },
   biceps: { nome: "Bíceps", medidas: ["bracoD", "bracoE"], kw: ["rosca", "bíceps", "biceps", "martelo", "barra fixa supinada"] },
   triceps: { nome: "Tríceps", medidas: ["bracoD", "bracoE"], kw: ["tríceps", "triceps", "testa", "mergulho", "paralela", "francês", "frances", "coice", "pulley", "diamante"] },
-  antebraco: { nome: "Antebraço", medidas: ["antebraco"], kw: ["punho", "antebraço", "antebraco", "farmer"] },
+  antebraco: { nome: "Antebraço", medidas: ["antebracoD", "antebracoE"], kw: ["punho", "antebraço", "antebraco", "farmer"] },
   abdomen: { nome: "Abdômen", medidas: ["cintura"], kw: ["abdominal", "abdômen", "abdomen", "prancha", "crunch", "dead bug", "core", "elevação de pernas", "mountain climber"] },
   obliquos: { nome: "Oblíquos", medidas: ["cintura"], kw: ["oblíquo", "obliquo", "russian twist", "prancha lateral", "rotação de tronco", "rotacao de tronco", "lenhador", "bicicleta", "mountain climber"] },
   quadriceps: { nome: "Quadríceps", medidas: ["coxaD", "coxaE"], kw: ["agachamento", "leg press", "extensora", "afundo", "búlgaro", "bulgaro", "hack", "passada", "cadeirinha", "burpee"] },
   adutores: { nome: "Adutores", medidas: ["coxaD", "coxaE"], kw: ["adutor", "adução", "aducao", "sumô", "sumo", "copenhagen"] },
-  panturrilha: { nome: "Panturrilhas", medidas: ["panturrilha"], kw: ["panturrilha", "gêmeos", "gemeos", "calf"] },
+  panturrilha: { nome: "Panturrilhas", medidas: ["panturrilhaD", "panturrilhaE"], kw: ["panturrilha", "gêmeos", "gemeos", "calf"] },
   trapezio: { nome: "Trapézio", medidas: ["pescoco"], kw: ["encolhimento", "trapézio", "trapezio", "face pull", "remada alta"] },
   dorsais: { nome: "Dorsais", medidas: [], kw: ["puxada", "barra fixa", "pulldown", "pull-up", "pullover", "dorsal", "remada"] },
   romboides: { nome: "Romboides", medidas: [], kw: ["romboide", "remada", "serrote", "crucifixo inverso", "face pull", "retração escapular", "retracao escapular"] },
@@ -912,19 +950,20 @@ function opcoes(sel, valores, rotulos = {}) {
 
 function renderTudo() {
   if (!dados) return;
+  migrarMedidas(dados);
   // perfil
   const fp = $("#form-perfil");
   for (const el of fp.elements) if (el.name && el.name !== "idade") el.value = dados.perfil[el.name] ?? "";
   fp.idade.value = idade(dados.perfil.nascimento);
 
   // medidas
-  const meds = porData(dados.medidas).map((m) => ({ ...m, imc: imc(m) }));
+  const meds = porData(dados.medidas).map((m) => ({ ...comEstimativa(m), imc: imc(m) }));
   const usados = Object.keys(CAMPOS_MEDIDA).filter((k) => meds.some((m) => m[k] != null));
   opcoes($("#sel-medida"), usados.length ? usados : ["peso"], CAMPOS_MEDIDA);
   const km = $("#sel-medida").value;
   grafico("graf-medidas", CAMPOS_MEDIDA[km], meds.filter((m) => m[km] != null).map((m) => ({ x: m.data, y: m[km] })));
   $("#tab-medidas").innerHTML = `<tr><th>Data</th>${usados.map((k) => `<th>${CAMPOS_MEDIDA[k]}</th>`).join("")}<th></th></tr>` +
-    meds.slice().reverse().map((m) => `<tr><td>${m.data}</td>${usados.map((k) => `<td>${m[k] ?? ""}</td>`).join("")}<td>${btnDel("medidas", m.id)}</td></tr>`).join("");
+    meds.slice().reverse().map((m) => `<tr><td>${m.data}</td>${usados.map((k) => `<td>${m[k] ?? ""}${k === "gordura" && m.gorduraEstimada ? ' <span class="est" title="Estimado pelo método da Marinha dos EUA">est.</span>' : ""}</td>`).join("")}<td>${btnDel("medidas", m.id)}</td></tr>`).join("");
 
   // cargas
   const exs = [...new Set(dados.cargas.map((c) => c.exercicio))].sort();
@@ -1008,13 +1047,19 @@ function renderTudo() {
   $("#tab-bucal").innerHTML = "<tr><th>Data</th><th>Procedimento</th><th>Profissional</th><th>Obs.</th><th></th></tr>" +
     bc.slice().reverse().map((b) => `<tr><td>${b.data}</td><td>${esc(b.procedimento)}</td><td>${esc(b.profissional)}</td><td>${esc(b.obs)}</td><td>${btnDel("bucal", b.id)}</td></tr>`).join("");
   // visão geral
-  const ms = porData(dados.medidas);
+  const ms = porData(dados.medidas).map(comEstimativa);
   const ultimoDe = (k) => { const a = ms.filter((m) => m[k] != null); return [a.at(-1), a.at(-2)]; };
   const kpi = (rot, val, unid, k, menorMelhor) => {
     const [u, p] = ultimoDe(k); if (!u) return card2(rot, "—", "sem registro");
     const d = p ? +(u[k] - p[k]).toFixed(1) : null;
     const badge = d == null || d === 0 ? "" : `<span class="delta ${(d > 0) === menorMelhor ? "sobe" : ""}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</span>`;
     return card2(rot, `${u[k]}${unid}`, `em ${u.data}`, badge);
+  };
+  const cardGordura = () => {
+    const [u] = ultimoDe("gordura"); if (!u) return card2("% gordura", "—", "preencha pescoço e cintura em Medidas");
+    const fx = faixaGordura(dados.perfil.sexo, idade(dados.perfil.nascimento));
+    const cls = !fx ? "" : u.gordura > fx.max + 5 ? "alerta" : u.gordura > fx.max || u.gordura < fx.min ? "aviso" : "";
+    return card2("% gordura", `${u.gordura}%`, `${u.gorduraEstimada ? "estimado (Marinha EUA)" : "medido"} em ${u.data}${fx ? `<br>saudável: ${fx.min} a ${fx.max}% (${fx.txt})` : ""}`, "", cls);
   };
   const card2 = (rot, val, sub, extra = "", cls = "") => `<div class="card ${cls}"><span class="rot">${rot}</span><b>${val}</b>${extra}<span>${sub}</span></div>`;
   const uImc = ultimoDe("peso")[0];
@@ -1027,7 +1072,7 @@ function renderTudo() {
   $("#kpis").innerHTML = [
     M.medidas && kpi("Peso", 0, " kg", "peso", true),
     M.medidas && card2("IMC", menor ? "—" : uImc && dados.perfil.altura ? imc(uImc) : "—", menor ? "IMC de adulto não vale para menores de 18" : dados.perfil.altura ? "pela altura do perfil" : "informe a altura no perfil"),
-    M.medidas && kpi("% gordura", 0, "%", "gordura", true),
+    M.medidas && cardGordura(),
     M.medidas && kpi("Braço D", 0, " cm", "bracoD", false),
     M.sono && card2("Sono (7 dias)", s7.length ? fmtH(med(s7, "horas")) : "—", s7.length ? `qualidade ${med(s7, "qualidade").toFixed(1)}/5` : "sem registro", "", s7.length && med(s7, "horas") < 7 ? "aviso" : ""),
     M.casa && card2("Treino em casa", (porSemana[semana(hoje())] || 0) + " min", "nesta semana"),
@@ -1046,7 +1091,7 @@ function renderTudo() {
   $("#alertas").innerHTML = al.length ? al.map(([c, t]) => `<p class="${c === "alerta" ? "fora" : "nota aviso"}">${c === "alerta" ? "⚠" : "ℹ"} ${esc(t)}</p>`).join("") : '<p class="nota">Nada pendente. 💪</p>';
   $("#bloco-peso").hidden = !M.medidas || !ms.some((m) => m.peso != null);
   grafico("graf-geral", "Peso (kg)", ms.filter((m) => m.peso != null).map((m) => ({ x: m.data, y: m.peso })));
-  renderCorpo();
+  renderCorpo(); previaGordura();
   renderArcada();
   renderAgenda();
   // agenda na visão geral

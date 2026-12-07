@@ -314,3 +314,7 @@ input, select, textarea { transition: border-color .2s, box-shadow .2s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 label:has(.campo-un) { position: relative; }
 .dica-campo { position: absolute; top: 100%; left: 0; right: 0; margin-top: 3px; line-height: 1.25; }
+.nota-gordura { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(37,99,235,.08); border: 1px solid rgba(96,165,250,.25); }
+.nota-gordura b { color: var(--txt); }
+.est { font-size: .7rem; color: var(--amarelo); border: 1px solid rgba(250,204,21,.4); border-radius: 6px; padding: 0 4px; margin-left: 2px; }
+.card span br + * { display: block; }
