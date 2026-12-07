@@ -329,25 +329,34 @@ label:has(.campo-un) { position: relative; }
 .poses-mapa button.ativa { width: 24px; border-radius: 6px; background: var(--azul2); }
 .chip-btn { white-space: nowrap; }
 
-/* Arcada dentária em SVG (v12) */
-#arcada { background: radial-gradient(ellipse at 50% 50%, rgba(56,189,248,.10), transparent 70%); border-radius: 14px; }
+/* Arcada dentária em SVG (v13, estilo da referência) */
+#arcada { background: #061a33; border-radius: 14px; }
+#arcada .arc { filter: url(#glow-arc); }
 #arcada .dente { cursor: pointer; outline: none; }
-#arcada .dente > g { transition: transform .2s ease; }
-#arcada .d-base { fill: url(#esmalte); stroke: rgba(255,255,255,.9); stroke-width: 1.1; filter: url(#glow-dente); transition: filter .2s; }
-#arcada .d-tinta { fill: var(--c); mix-blend-mode: color; opacity: .9; transition: fill .35s ease, opacity .35s; pointer-events: none; }
-#arcada .dente:not([class*="e-"]) .d-base { fill: url(#esmalte); }
-#arcada .dente:not([class*="e-"]) .d-tinta { fill: #64748b; opacity: .35; }
-#arcada .d-sulco { fill: none; stroke: rgba(30,58,95,.55); stroke-width: 1.1; stroke-linecap: round; pointer-events: none; }
-#arcada .d-cusp { fill: rgba(255,255,255,.25); stroke: rgba(30,58,95,.25); stroke-width: .6; pointer-events: none; }
-#arcada .d-brilho { fill: url(#brilho); opacity: .55; pointer-events: none; }
-#arcada .d-hit { fill: transparent; stroke: none; }
-#arcada .d-num { fill: #8aa4c8; font-size: 12px; font-weight: 600; text-anchor: middle; pointer-events: none; transition: fill .2s; }
-#arcada .dente:hover .d-base, #arcada .dente:focus-visible .d-base { filter: url(#glow-forte); }
+#arcada .d-base { fill: url(#g-dente); }
+#arcada .d-tinta { fill-opacity: 0; transition: fill-opacity .35s ease; pointer-events: none; }
+#arcada .dente[class*="e-"] .d-tinta { fill-opacity: 1; }
+#arcada .dente.e-ok > g { filter: url(#bloom-ok); }
+#arcada .dente.e-tratado > g { filter: url(#bloom-tratado); }
+#arcada .dente.e-grave > g { filter: url(#bloom-grave); }
+#arcada .d-sulco { fill: none; stroke: rgba(18,40,70,.75); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#arcada .dente[class*="e-"] .d-sulco { stroke: rgba(120,40,0,.45); }
+#arcada .d-borda { fill: none; stroke: #eaf6ff; stroke-width: 3; stroke-linejoin: round; pointer-events: none; transition: stroke .2s; }
+#arcada .dente:hover .d-borda, #arcada .dente:focus-visible .d-borda { stroke: #fff; stroke-width: 3.6; }
+#arcada .dente:hover .d-base { fill: #9bb8dc; }
+#arcada .dente.sel > g { filter: url(#bloom-sel); }
+#arcada .dente.sel .d-borda { stroke: var(--amarelo); stroke-width: 3.6; }
+#arcada .dente.extraido .d-base, #arcada .dente.extraido .d-tinta { fill-opacity: .25; }
+#arcada .dente.extraido .d-borda { stroke-dasharray: 5 4; }
+#arcada .d-num { fill: #8aa4c8; font-size: 13px; font-weight: 600; text-anchor: middle; pointer-events: none; transition: fill .2s; }
 #arcada .dente:hover .d-num, #arcada .dente.sel .d-num { fill: var(--txt); }
-#arcada .dente.sel .d-base { stroke: var(--amarelo); stroke-width: 2.4; filter: url(#glow-forte); }
-#arcada .dente.extraido .d-base { fill-opacity: .18; stroke-dasharray: 4 3; }
-#arcada .dente.extraido .d-sulco, #arcada .dente.extraido .d-cusp, #arcada .dente.extraido .d-brilho { opacity: .2; }
 #arcada .lado { fill: #6f8bb3; font-size: 13px; letter-spacing: 4px; text-anchor: middle; font-weight: 600; }
 #arcada .lado-grande { font-size: 18px; fill: #8aa4c8; }
-#arcada .dente.extraido .d-tinta { opacity: .35; }
-@media (min-width: 861px) { #aba-bucal .hub { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); } }
+@media (min-width: 861px) {
+  #aba-bucal .hub { grid-template-columns: 1fr; }
+  #info-dente { display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; grid-template-areas: "rot tiles txt" "h tiles txt"; column-gap: 20px; align-items: start; }
+  #info-dente > .rot { grid-area: rot; } #info-dente > h3 { grid-area: h; }
+  #info-dente > .tiles-m { grid-area: tiles; grid-row: 1 / span 2; }
+  #info-dente > p:not(.nota) { grid-column: 3; grid-row: 1; margin: 0; } #info-dente > p.nota { grid-column: 3; grid-row: 2; margin: 0; }
+  #info-dente > ul { grid-column: 2; grid-row: 1 / span 2; margin: 0; } #info-dente > div:not(.tiles-m) { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+}
