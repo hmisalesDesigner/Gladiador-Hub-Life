@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO_SITE = "15"; // mesma versão de version.json e dos ?v= no index.html
+const VERSAO_SITE = "16"; // mesma versão de version.json e dos ?v= no index.html
 // Dados ficam só no Google Drive do usuário. O token vive apenas na memória da aba.
 const CFG = window.APP_CONFIG;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -674,7 +674,7 @@ function estadoDente(regs) {
 // só é reposicionado numa curva mais larga e girado para acompanhar a arcada.
 const SPR = window.DENTES_SPRITES || {};
 function arcadaLayout(lista, sup, y0) {
-  const B = 100, SOBRE = 7; // SOBRE: quanto os contornos se encostam
+  const B = 100, SOBRE = 2; // SOBRE: quanto os contornos se encostam
   const ws = lista.map((n) => (SPR[n]?.tan || 50) - SOBRE), total = ws.reduce((s, w) => s + w, 0);
   const curva = (A) => (s) => { const yy = B * (0.45 * s * s + 0.55 * s ** 4); return { x: A * s, y: sup ? y0 + yy : y0 - yy }; };
   const medir = (A) => { let L = 0, p = curva(A)(-1); const pts = [{ s: -1, L: 0 }];
@@ -703,7 +703,7 @@ function renderArcada() {
     return `<g class="dente ${n === denteSel ? "sel" : ""} ${extr ? "extraido" : ""} ${est ? "e-" + est : ""}" data-dente="${n}" tabindex="0" role="button" aria-label="Dente ${n}">
       <title>Dente ${n} · ${nomeDente(n)}${regs[0] ? " · " + esc(regs[0].procedimento) : ""}</title>
       <g class="d-spr" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
-        <image href="assets/dentes/${n}.png?v=1" x="${-sp.w / 2}" y="${-sp.h / 2}" width="${sp.w}" height="${sp.h}" ${est ? `filter="url(#f-${est})"` : ""}/></g>
+        <image href="assets/dentes/${n}.png?v=2" x="${-sp.w / 2}" y="${-sp.h / 2}" width="${sp.w}" height="${sp.h}" ${est ? `filter="url(#f-${est})"` : ""}/></g>
       <text class="d-num" x="${(x + nn[0] * d).toFixed(1)}" y="${(y + nn[1] * d + 4).toFixed(1)}">${n}</text></g>`;
   }).join("");
   const filtro = (id, [r, g, b], cor) => `<filter id="f-${id}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">
@@ -714,7 +714,7 @@ function renderArcada() {
   const minY = -85, maxY = 415, cyM = (sup.at(-1).y + inf.at(-1).y) / 2;
   $("#arcada").setAttribute("viewBox", `${minX.toFixed(0)} ${minY} ${(maxX - minX).toFixed(0)} ${maxY - minY}`);
   $("#arcada").innerHTML = `<defs>
-      ${filtro("ok", [0.6, 1.25, 2.5], "#3b82f6")}${filtro("tratado", [2.3, 1.9, 0.3], "#facc15")}${filtro("grave", [2.4, 0.6, 0.5], "#ef4444")}
+      ${filtro("ok", [0.75, 1.2, 2.0], "#38bdf8")}${filtro("tratado", [1.85, 1.55, 0.55], "#fbbf24")}${filtro("grave", [1.95, 0.75, 0.65], "#f87171")}
       <pattern id="grade-arc" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(96,165,250,.08)"/></pattern>
       <radialGradient id="vinheta" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#14396a" stop-opacity=".6"/><stop offset="1" stop-color="#03142a" stop-opacity="0"/></radialGradient>
     </defs>

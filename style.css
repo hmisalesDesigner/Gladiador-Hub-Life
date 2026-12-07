@@ -331,7 +331,7 @@ label:has(.campo-un) { position: relative; }
 
 /* Arcada com recortes da ilustração (v14) */
 #arcada { background: #061a33; border-radius: 14px; }
-#arcada .arc { filter: drop-shadow(0 0 5px rgba(125,211,252,.75)) drop-shadow(0 0 14px rgba(56,189,248,.35)); }
+#arcada .arc { filter: drop-shadow(0 0 3px rgba(186,230,253,.9)) drop-shadow(0 0 12px rgba(56,189,248,.55)) drop-shadow(0 0 28px rgba(56,189,248,.25)); }
 #arcada .dente { cursor: pointer; outline: none; }
 #arcada .d-spr { transition: filter .2s ease, opacity .3s; }
 #arcada .dente:hover .d-spr, #arcada .dente:focus-visible .d-spr { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,.8)); }
