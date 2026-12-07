@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Gladiador Hub Life</title>
-  <link rel="stylesheet" href="style.css?v=14">
-  <script src="config.js?v=14"></script>
-  <script src="assets/mapa/poses.js?v=14"></script>
-  <script src="assets/dentes/dentes.js?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script src="config.js?v=15"></script>
+  <script src="assets/mapa/poses.js?v=15"></script>
+  <script src="assets/dentes/dentes.js?v=15"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -25,12 +25,14 @@
       <button id="pessoa-atual" class="sec" aria-haspopup="true"></button>
       <div id="menu-pessoas" class="menu-pessoas" hidden></div>
     </div>
+    <button id="btn-atualizar" class="sec chip-btn" title="Carregar a versão mais nova do site">⟳ Atualizar</button>
     <div class="conta">
       <span id="status">Desconectado</span>
       <button id="btn-login">Entrar com Google</button>
       <button id="btn-logout" hidden>Sair</button>
     </div>
   </header>
+  <div id="faixa-versao" class="faixa-versao" hidden><span>✨ Nova versão do site disponível.</span><button id="btn-faixa-atualizar">Atualizar agora</button><button class="sec" id="btn-faixa-fechar" aria-label="Fechar">✕</button></div>
 
       <section id="bloqueado">
       <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>
@@ -343,6 +345,6 @@
       </section>
       </main>
     </div>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

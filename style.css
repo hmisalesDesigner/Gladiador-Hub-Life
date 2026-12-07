@@ -349,3 +349,11 @@ label:has(.campo-un) { position: relative; }
   #info-dente > p:not(.nota) { grid-column: 3; grid-row: 1; margin: 0; } #info-dente > p.nota { grid-column: 3; grid-row: 2; margin: 0; }
   #info-dente > ul { grid-column: 2; grid-row: 1 / span 2; margin: 0; } #info-dente > div:not(.tiles-m) { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 }
+
+#btn-atualizar { margin-left: auto; }
+#btn-atualizar:disabled { opacity: 1; }
+.faixa-versao { position: sticky; top: 64px; z-index: 9; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px;
+  background: linear-gradient(90deg, rgba(37,99,235,.25), rgba(250,204,21,.18)); border-bottom: 1px solid rgba(250,204,21,.4); font-size: .9rem; animation: abaIn .3s ease; }
+.faixa-versao[hidden] { display: none; }
+.faixa-versao button { padding: 6px 14px; font-size: .85rem; }
+.faixa-versao button.sec { padding: 4px 10px; }

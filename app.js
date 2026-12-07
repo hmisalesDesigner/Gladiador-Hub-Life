@@ -1,4 +1,5 @@
 "use strict";
+const VERSAO_SITE = "15"; // mesma versão de version.json e dos ?v= no index.html
 // Dados ficam só no Google Drive do usuário. O token vive apenas na memória da aba.
 const CFG = window.APP_CONFIG;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -1141,3 +1142,35 @@ function renderTudo() {
     if (extra) $("#alertas").innerHTML = extra + ($("#alertas").innerHTML.includes("Nada pendente") ? "" : $("#alertas").innerHTML);
   }
 }
+
+// ---------- Atualizar o site ----------
+async function atualizarSite() {
+  const b = $("#btn-atualizar"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Atualizando…';
+  try {
+    if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
+    if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    await Promise.all(["index.html", "app.js", "style.css", "config.js", "version.json"].map((f) => fetch(f, { cache: "reload" }).catch(() => {})));
+  } catch (x) { console.warn(x); }
+  const u = new URL(location.href); u.searchParams.set("atualizado", Date.now()); location.replace(u);
+}
+$("#btn-atualizar").onclick = atualizarSite;
+$("#btn-faixa-atualizar").onclick = atualizarSite;
+$("#btn-faixa-fechar").onclick = () => ($("#faixa-versao").hidden = true);
+(function () {
+  const u = new URL(location.href);
+  if (u.searchParams.has("atualizado")) {
+    u.searchParams.delete("atualizado"); history.replaceState(null, "", u);
+    setTimeout(() => toast(`Site atualizado (versão ${VERSAO_SITE})`, "ok"), 300);
+  }
+})();
+async function checaVersao() {
+  try {
+    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const { versao } = await r.json();
+    if (versao && versao !== VERSAO_SITE) $("#faixa-versao").hidden = false;
+  } catch {}
+}
+setTimeout(checaVersao, 5000);
+setInterval(checaVersao, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checaVersao(); });
