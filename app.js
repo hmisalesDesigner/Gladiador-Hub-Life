@@ -538,49 +538,32 @@ const gruposDoTexto = (t) => { t = String(t || "").toLowerCase(); return Object.
 const gruposDaCarga = (c) => (c.grupo ? [ALIAS_GRUPO[c.grupo] || c.grupo].filter((g) => GRUPOS[g]) : gruposDoTexto(c.exercicio));
 $("#sel-grupo").innerHTML = '<option value="">Automático</option>' + Object.entries(GRUPOS).map(([k, g]) => `<option value="${k}">${g.nome}</option>`).join("");
 
-// Áreas clicáveis sobre a ilustração (coordenadas em px da imagem original 1376×768).
-// Cada forma é descrita só do lado esquerdo e espelhada no eixo do corpo.
-const MAPA_IMG = { src: "assets/mapa-muscular.jpg", sil: "assets/mapa-silhueta.png", x: 330, y: 15, w: 720, h: 740 };
-const EIXO = { frente: 505, costas: 870 };
-const el = (g, cx, cy, rx, ry, rot = 0) => ({ g, t: "e", cx, cy, rx, ry, rot });
-const pg = (g, ...p) => ({ g, t: "p", p });
-const FRENTE = [
-  el("ombros", 428, 183, 21, 31, 22),
-  pg("peito", 504, 160, 472, 154, 449, 164, 440, 188, 451, 213, 476, 222, 504, 216),
-  el("biceps", 417, 240, 14, 36, 14),
-  el("antebraco", 394, 323, 15, 44, 24),
-  pg("obliquos", 475, 226, 455, 220, 446, 252, 451, 300, 463, 330, 477, 330),
-  pg("quadriceps", 434, 468, 483, 468, 482, 510, 471, 536, 449, 537, 437, 512),
-  pg("adutores", 485, 468, 499, 468, 498, 496, 488, 514),
-  pg("panturrilha", 441, 547, 477, 547, 475, 602, 467, 658, 451, 658, 440, 602),
-];
-const FRENTE_MEIO = [{ g: "abdomen", t: "r", x: 478, y: 226, w: 54, h: 104, r: 14 }];
-const COSTAS = [
-  el("ombros", 795, 184, 21, 30, 22),
-  el("triceps", 779, 240, 14, 36, 14),
-  el("antebraco", 757, 322, 15, 44, 24),
-  pg("dorsais", 812, 192, 805, 230, 815, 275, 840, 318, 852, 300, 861, 262, 850, 232, 836, 212),
-  pg("romboides", 867, 160, 851, 163, 841, 185, 849, 212, 867, 224),
-  el("gluteos", 838, 398, 29, 30, -8),
-  pg("posteriores", 809, 468, 864, 468, 862, 505, 852, 535, 821, 535, 811, 505),
-  el("panturrilha", 830, 580, 24, 46),
-];
-const COSTAS_MEIO = [
-  pg("trapezio", 856, 95, 884, 95, 890, 125, 932, 148, 905, 158, 885, 200, 875, 262, 865, 262, 855, 200, 835, 158, 808, 148, 850, 125),
-  pg("lombar", 855, 270, 885, 270, 898, 326, 842, 326),
-];
-const espelha = (f, c) => f.t === "e" ? { ...f, cx: 2 * c - f.cx, rot: -f.rot }
-  : { ...f, p: f.p.map((v, i) => (i % 2 ? v : 2 * c - v)) };
-const AREAS = [
-  ...FRENTE_MEIO, ...FRENTE, ...FRENTE.map((f) => espelha(f, EIXO.frente)),
-  ...COSTAS_MEIO, ...COSTAS.map((f) => espelha(f, EIXO.costas)), ...COSTAS,
-];
-// romboides por cima do trapézio
-AREAS.sort((a, b) => (a.g === "romboides") - (b.g === "romboides"));
-function svgForma(f, attrs) {
-  if (f.t === "e") return `<ellipse cx="${f.cx}" cy="${f.cy}" rx="${f.rx}" ry="${f.ry}" transform="rotate(${f.rot} ${f.cx} ${f.cy})" ${attrs}/>`;
-  if (f.t === "r") return `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="${f.r}" ${attrs}/>`;
-  return `<polygon points="${f.p.join(" ")}" ${attrs}/>`;
+// Poses do mapa: imagens e áreas clicáveis ficam em assets/mapa/poses.js (coordenadas em % da imagem).
+const CFG_MAPA = window.POSES_MAPA || { segundos: 15, poses: [] };
+const POSES = CFG_MAPA.poses;
+let poseIdx = 0, timerPose = null, mouseNoMapa = false;
+const mapaPausado = () => localStorage.getItem("mapaPausado") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function svgForma(f, W, H, attrs) {
+  const X = (v) => +(v * W / 100).toFixed(1), Y = (v) => +(v * H / 100).toFixed(1);
+  if (f.elipse) { const [cx, cy, rx, ry, rot = 0] = f.elipse;
+    return `<ellipse cx="${X(cx)}" cy="${Y(cy)}" rx="${X(rx)}" ry="${Y(ry)}" transform="rotate(${rot} ${X(cx)} ${Y(cy)})" ${attrs}/>`; }
+  if (f.ret) { const [x, y, w, h, r = 0] = f.ret; return `<rect x="${X(x)}" y="${Y(y)}" width="${X(w)}" height="${Y(h)}" rx="${X(r)}" ${attrs}/>`; }
+  return `<polygon points="${f.poli.map((v, i) => (i % 2 ? Y(v) : X(v))).join(" ")}" ${attrs}/>`;
+}
+function agendaPose() {
+  clearTimeout(timerPose);
+  const btn = $("#btn-pausa-mapa");
+  if (btn) { btn.hidden = POSES.length < 2; btn.classList.toggle("ativo", mapaPausado()); btn.innerHTML = mapaPausado() ? "▶ Animar mapa" : "❚❚ Pausar mapa"; }
+  if (POSES.length < 2 || mapaPausado()) return;
+  timerPose = setTimeout(() => {
+    if (mouseNoMapa || grupoSel) return agendaPose(); // não troca enquanto você usa o mapa
+    trocaPose((poseIdx + 1) % POSES.length);
+  }, (CFG_MAPA.segundos || 15) * 1000);
+}
+function trocaPose(i) {
+  const svg = $("#corpo");
+  svg.classList.add("saindo");
+  setTimeout(() => { poseIdx = i; renderCorpo(); svg.classList.remove("saindo"); }, 450);
 }
 let grupoSel = null;
 const FAIXAS = [
@@ -608,19 +591,24 @@ function estadoGrupos() {
 
 function renderCorpo() {
   const est = estadoGrupos();
-  const { src, sil, x, y, w, h } = MAPA_IMG;
-  const formas = AREAS.map((f) => {
+  const pose = POSES[poseIdx] || POSES[0];
+  if (!pose) return;
+  const { largura: W, altura: H } = pose;
+  const mask = pose.silhueta ? 'mask="url(#sil-corpo)"' : "";
+  const formas = pose.areas.filter((f) => GRUPOS[f.g]).map((f) => {
     const d = est[f.g].dias;
-    return svgForma(f, `mask="url(#sil-corpo)" class="musc ${d == null ? "vazio" : ""} ${f.g === grupoSel ? "sel" : ""}" data-grupo="${f.g}" style="--c:${corDias(d)}"`);
+    return svgForma(f, W, H, `${mask} class="musc ${d == null ? "vazio" : ""} ${f.g === grupoSel ? "sel" : ""}" data-grupo="${f.g}" style="--c:${corDias(d)}"`);
   }).join("");
-  const sel = grupoSel ? AREAS.filter((f) => f.g === grupoSel).map((f) => svgForma(f, 'class="contorno"')).join("") : "";
-  $("#corpo").setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+  const sel = grupoSel ? pose.areas.filter((f) => f.g === grupoSel).map((f) => svgForma(f, W, H, 'class="contorno"')).join("") : "";
+  $("#corpo").setAttribute("viewBox", `0 0 ${W} ${H}`);
   $("#corpo").innerHTML = `
-    <defs><mask id="sil-corpo" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}">
-      <image href="${sil}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/></mask></defs>
-    <image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>
+    ${pose.silhueta ? `<defs><mask id="sil-corpo" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
+      <image href="${pose.silhueta}" width="${W}" height="${H}" preserveAspectRatio="none"/></mask></defs>` : ""}
+    <image href="${pose.img}" width="${W}" height="${H}" preserveAspectRatio="none"/>
     <g class="tinta">${formas}</g><g class="realce">${sel}</g>
-    <text class="lado" x="${EIXO.frente}" y="${y + h - 8}">FRENTE</text><text class="lado" x="${EIXO.costas}" y="${y + h - 8}">COSTAS</text>`;
+    ${(pose.rotulos || []).map(([t, x, y]) => `<text class="lado" x="${x * W / 100}" y="${y * H / 100}">${esc(t)}</text>`).join("")}`;
+  $("#poses-mapa").innerHTML = POSES.length > 1 ? POSES.map((p, i) => `<button class="${i === poseIdx ? "ativa" : ""}" data-pose="${i}" title="${esc(p.nome)}" aria-label="${esc(p.nome)}"></button>`).join("") : "";
+  agendaPose();
   // tooltip nativo por grupo
   $("#corpo").querySelectorAll(".musc").forEach((n) => n.insertAdjacentHTML("afterbegin", `<title>${GRUPOS[n.dataset.grupo].nome}</title>`));
   // legenda com contagem
@@ -658,6 +646,10 @@ function renderCorpo() {
     <div><span class="rot">Últimos treinos</span><ul>${e.sessoes.slice(0, 5).map((s) => `<li>${esc(s.txt)} <span>${s.data}</span></li>`).join("") || "<li><span>Nenhum ainda</span></li>"}</ul></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-registrar="${grupoSel}">Registrar treino</button><button class="sec" data-ir="">Fechar</button></div>`;
 }
+$("#corpo").addEventListener("mouseenter", () => (mouseNoMapa = true));
+$("#corpo").addEventListener("mouseleave", () => (mouseNoMapa = false));
+$("#btn-pausa-mapa").onclick = () => { localStorage.setItem("mapaPausado", mapaPausado() ? "0" : "1"); agendaPose(); };
+$("#poses-mapa").onclick = (e) => { const b = e.target.closest("[data-pose]"); if (b && +b.dataset.pose !== poseIdx) trocaPose(+b.dataset.pose); };
 $("#corpo").addEventListener("click", (e) => { const g = e.target.closest("[data-grupo]")?.dataset.grupo; if (!g) return; grupoSel = grupoSel === g ? null : g; renderCorpo(); });
 $("#info-musculo").addEventListener("click", (e) => {
   const ir = e.target.closest("[data-ir]"); if (ir) { e.preventDefault(); grupoSel = ir.dataset.ir || null; renderCorpo(); return; }

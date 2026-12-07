@@ -318,3 +318,13 @@ label:has(.campo-un) { position: relative; }
 .nota-gordura b { color: var(--txt); }
 .est { font-size: .7rem; color: var(--amarelo); border: 1px solid rgba(250,204,21,.4); border-radius: 6px; padding: 0 4px; margin-left: 2px; }
 .card span br + * { display: block; }
+.mapa-acoes { display: flex; gap: 8px; align-items: center; }
+.chip-btn { padding: 6px 12px; border-radius: 999px; font-size: .8rem; }
+.chip-btn.ativo { color: var(--amarelo); border-color: rgba(250,204,21,.45); }
+#corpo { transition: opacity .45s ease, transform .45s ease; }
+#corpo.saindo { opacity: 0; transform: scale(.985); }
+.poses-mapa { display: flex; justify-content: center; gap: 8px; }
+.poses-mapa:empty { display: none; }
+.poses-mapa button { width: 9px; height: 9px; padding: 0; border-radius: 50%; background: rgba(148,180,230,.3); border: 0; }
+.poses-mapa button.ativa { width: 24px; border-radius: 6px; background: var(--azul2); }
+.chip-btn { white-space: nowrap; }
