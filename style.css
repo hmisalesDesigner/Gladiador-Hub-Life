@@ -329,29 +329,18 @@ label:has(.campo-un) { position: relative; }
 .poses-mapa button.ativa { width: 24px; border-radius: 6px; background: var(--azul2); }
 .chip-btn { white-space: nowrap; }
 
-/* Arcada dentária em SVG (v13, estilo da referência) */
+/* Arcada com recortes da ilustração (v14) */
 #arcada { background: #061a33; border-radius: 14px; }
-#arcada .arc { filter: url(#glow-arc); }
+#arcada .arc { filter: drop-shadow(0 0 5px rgba(125,211,252,.75)) drop-shadow(0 0 14px rgba(56,189,248,.35)); }
 #arcada .dente { cursor: pointer; outline: none; }
-#arcada .d-base { fill: url(#g-dente); }
-#arcada .d-tinta { fill-opacity: 0; transition: fill-opacity .35s ease; pointer-events: none; }
-#arcada .dente[class*="e-"] .d-tinta { fill-opacity: 1; }
-#arcada .dente.e-ok > g { filter: url(#bloom-ok); }
-#arcada .dente.e-tratado > g { filter: url(#bloom-tratado); }
-#arcada .dente.e-grave > g { filter: url(#bloom-grave); }
-#arcada .d-sulco { fill: none; stroke: rgba(18,40,70,.75); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-#arcada .dente[class*="e-"] .d-sulco { stroke: rgba(120,40,0,.45); }
-#arcada .d-borda { fill: none; stroke: #eaf6ff; stroke-width: 3; stroke-linejoin: round; pointer-events: none; transition: stroke .2s; }
-#arcada .dente:hover .d-borda, #arcada .dente:focus-visible .d-borda { stroke: #fff; stroke-width: 3.6; }
-#arcada .dente:hover .d-base { fill: #9bb8dc; }
-#arcada .dente.sel > g { filter: url(#bloom-sel); }
-#arcada .dente.sel .d-borda { stroke: var(--amarelo); stroke-width: 3.6; }
-#arcada .dente.extraido .d-base, #arcada .dente.extraido .d-tinta { fill-opacity: .25; }
-#arcada .dente.extraido .d-borda { stroke-dasharray: 5 4; }
-#arcada .d-num { fill: #8aa4c8; font-size: 13px; font-weight: 600; text-anchor: middle; pointer-events: none; transition: fill .2s; }
+#arcada .d-spr { transition: filter .2s ease, opacity .3s; }
+#arcada .dente:hover .d-spr, #arcada .dente:focus-visible .d-spr { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,.8)); }
+#arcada .dente.sel .d-spr { filter: brightness(1.15) drop-shadow(0 0 6px #facc15) drop-shadow(0 0 14px rgba(250,204,21,.8)); }
+#arcada .dente.extraido .d-spr { opacity: .35; }
+#arcada .d-num { fill: #8aa4c8; font-size: 15px; font-weight: 600; text-anchor: middle; pointer-events: none; transition: fill .2s; }
 #arcada .dente:hover .d-num, #arcada .dente.sel .d-num { fill: var(--txt); }
-#arcada .lado { fill: #6f8bb3; font-size: 13px; letter-spacing: 4px; text-anchor: middle; font-weight: 600; }
-#arcada .lado-grande { font-size: 18px; fill: #8aa4c8; }
+#arcada .lado { fill: #6f8bb3; font-size: 15px; letter-spacing: 5px; text-anchor: middle; font-weight: 600; }
+#arcada .lado-grande { font-size: 22px; fill: #8aa4c8; }
 @media (min-width: 861px) {
   #aba-bucal .hub { grid-template-columns: 1fr; }
   #info-dente { display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; grid-template-areas: "rot tiles txt" "h tiles txt"; column-gap: 20px; align-items: start; }

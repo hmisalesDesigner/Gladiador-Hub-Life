@@ -662,9 +662,6 @@ $("#info-musculo").addEventListener("click", (e) => {
 let denteSel = null;
 const SUP = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const INF = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
-// largura (mesiodistal) e profundidade (vestíbulo-lingual) relativas, por posição 1..8
-const MED_SUP = { 1: [8.0, 7.0], 2: [6.4, 6.2], 3: [7.4, 8.0], 4: [7.8, 9.0], 5: [7.6, 9.0], 6: [10.2, 11.2], 7: [9.2, 11.0], 8: [8.6, 10.4] };
-const MED_INF = { 1: [5.6, 6.0], 2: [6.0, 6.2], 3: [7.0, 7.6], 4: [7.8, 7.8], 5: [7.8, 8.2], 6: [11.2, 10.4], 7: [10.4, 10.0], 8: [10.0, 9.6] };
 const dentesDe = (b) => String(b.dentes || "").split(/[^0-9]+/).filter(Boolean).map(Number);
 const ESTADO_DENTE = { ok: "#3b82f6", tratado: "#facc15", grave: "#ef4444" };
 function estadoDente(regs) {
@@ -672,82 +669,58 @@ function estadoDente(regs) {
   const p = regs[0].procedimento;
   return p === "Canal" || p === "Extração" ? "grave" : p === "Consulta/limpeza" ? "ok" : "tratado";
 }
-// Formato visto de cima, em coordenadas locais: x ao longo da arcada, y positivo = lado de fora (bochecha/lábio)
-function formaDente(pos, a, b) {
-  const f = (v) => +v.toFixed(1);
-  if (pos <= 3) { // incisivos e canino: triângulo arredondado, borda larga para fora
-    const p = pos === 3 ? 0.9 : 0.78;
-    return { contorno: `M${f(-a)},${f(b * .55)} Q${f(-a)},${f(b)} ${f(-a * .6)},${f(b)} L${f(a * .6)},${f(b)} Q${f(a)},${f(b)} ${f(a)},${f(b * .55)}
-        L${f(a * .28)},${f(-b * p)} Q0,${f(-b * (p + .22))} ${f(-a * .28)},${f(-b * p)}Z`,
-      detalhe: pos === 3 ? `M0,${f(b * .55)} L0,${f(-b * .2)}` : "" };
-  }
-  if (pos <= 5) return { // pré-molar: quadrado arredondado com sulco em Y
-    contorno: `M${f(-a)},0 C${f(-a)},${f(b * 1.05)} ${f(a)},${f(b * 1.05)} ${f(a)},0 C${f(a)},${f(-b * 1.05)} ${f(-a)},${f(-b * 1.05)} ${f(-a)},0Z`,
-    detalhe: `M0,${f(b * .05)} L${f(-a * .42)},${f(b * .45)} M0,${f(b * .05)} L${f(a * .42)},${f(b * .45)} M0,${f(b * .05)} L${f(a * .05)},${f(-b * .5)}` };
-  // molar: lobos e sulcos
-  const L = (x, y) => `${f(x)},${f(y)}`;
-  return {
-    contorno: `M${L(-a * .55, -b)} Q${L(0, -b * 1.12)} ${L(a * .55, -b)} Q${L(a * 1.05, -b * .95)} ${L(a, -b * .3)} Q${L(a * 1.1, b * .15)} ${L(a, b * .5)}
-      Q${L(a * .95, b * 1.05)} ${L(a * .35, b)} Q${L(0, b * 1.12)} ${L(-a * .35, b)} Q${L(-a * .95, b * 1.05)} ${L(-a, b * .5)} Q${L(-a * 1.1, b * .1)} ${L(-a, -b * .3)} Q${L(-a * 1.05, -b * .95)} ${L(-a * .55, -b)}Z`,
-    detalhe: `M${L(-a * .55, b * .05)} L${L(-a * .15, -b * .08)} L${L(a * .2, b * .1)} L${L(a * .6, -b * .02)} M${L(-a * .15, -b * .08)} L${L(-a * .05, -b * .7)}
-      M${L(a * .2, b * .1)} L${L(a * .1, b * .72)} M${L(-a * .15, -b * .08)} L${L(-a * .45, -b * .45)} M${L(a * .2, b * .1)} L${L(a * .5, b * .45)}` };
-}
-// Posiciona os 16 dentes numa curva em U largo e achatado
-function arcadaLayout(lista, sup) {
-  const A = 390, B = 150, cx = 450, y0 = sup ? 48 : 436;
-  const ponto = (s) => { const yy = B * (0.5 * s * s + 0.5 * s ** 4); return { x: cx + A * s, y: sup ? y0 + yy : y0 - yy }; };
-  const N = 600, ss = [], acc = [0];
-  for (let i = 0; i <= N; i++) ss.push(-1 + (2 * i) / N);
-  for (let i = 1; i <= N; i++) { const p = ponto(ss[i - 1]), q = ponto(ss[i]); acc.push(acc[i - 1] + Math.hypot(q.x - p.x, q.y - p.y)); }
-  const L = acc[N], MED = sup ? MED_SUP : MED_INF, gap = 0.25;
-  const ws = lista.map((n) => MED[n % 10][0]), total = ws.reduce((s, w) => s + w, 0) + gap * (lista.length - 1);
-  const k = L / total;
-  let s = 0;
+// Cada dente é um recorte da ilustração aprovada (assets/dentes), sem deformar:
+// só é reposicionado numa curva mais larga e girado para acompanhar a arcada.
+const SPR = window.DENTES_SPRITES || {};
+function arcadaLayout(lista, sup, y0) {
+  const B = 100, SOBRE = 7; // SOBRE: quanto os contornos se encostam
+  const ws = lista.map((n) => (SPR[n]?.tan || 50) - SOBRE), total = ws.reduce((s, w) => s + w, 0);
+  const curva = (A) => (s) => { const yy = B * (0.45 * s * s + 0.55 * s ** 4); return { x: A * s, y: sup ? y0 + yy : y0 - yy }; };
+  const medir = (A) => { let L = 0, p = curva(A)(-1); const pts = [{ s: -1, L: 0 }];
+    for (let i = 1; i <= 800; i++) { const s = -1 + i / 400, q = curva(A)(s); L += Math.hypot(q.x - p.x, q.y - p.y); pts.push({ s, L }); p = q; } return pts; };
+  let lo = 100, hi = 2000; // acha a largura que comporta os dentes no tamanho original
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; medir(m).at(-1).L > total ? (hi = m) : (lo = m); }
+  const A = (lo + hi) / 2, pts = medir(A), P = curva(A);
+  let acc = 0;
   return lista.map((n, i) => {
-    const alvo = (s + ws[i] / 2) * k; s += ws[i] + gap;
-    let j = acc.findIndex((v) => v >= alvo); if (j < 1) j = 1;
-    const t = ss[j - 1] + ((alvo - acc[j - 1]) / (acc[j] - acc[j - 1])) * (ss[j] - ss[j - 1]);
-    const p = ponto(t);
-    const dy = B * (1 * t + 2 * t ** 3), tx = A, ty = sup ? dy : -dy, m = Math.hypot(tx, ty);
-    const u = [tx / m, ty / m], nn = sup ? [u[1], -u[0]] : [-u[1], u[0]];
-    const pos = n % 10, prof = pos <= 3 ? 1.05 : pos <= 5 ? 0.95 : 0.95;
-    return { n, x: p.x, y: p.y, u, nn, a: (ws[i] * k) / 2 * 0.96, b: (ws[i] * k) / 2 * prof };
+    const alvo = acc + ws[i] / 2; acc += ws[i];
+    let j = pts.findIndex((p) => p.L >= alvo); if (j < 1) j = 1;
+    const s = pts[j - 1].s + ((alvo - pts[j - 1].L) / (pts[j].L - pts[j - 1].L || 1)) * (pts[j].s - pts[j - 1].s);
+    const p = P(s), dy = B * (0.9 * s + 2.2 * s ** 3), tx = A, ty = sup ? dy : -dy;
+    const fi = Math.atan2(sup ? -tx : tx, sup ? ty : -ty) * 180 / Math.PI; // ângulo da face externa
+    const nn = [Math.cos(fi * Math.PI / 180), Math.sin(fi * Math.PI / 180)];
+    return { n, x: p.x, y: p.y, fi, nn, A };
   });
 }
 function renderArcada() {
   const regsDe = (n) => porData(dados.bucal).reverse().filter((b) => dentesDe(b).includes(n));
-  const desenha = (lista, sup) => arcadaLayout(lista, sup).map(({ n, x, y, u, nn, a, b }) => {
+  const sup = arcadaLayout(SUP, true, 0), inf = arcadaLayout(INF, false, 330);
+  const desenha = (lay) => lay.map(({ n, x, y, fi, nn }) => {
+    const sp = SPR[n]; if (!sp) return "";
     const regs = regsDe(n), est = estadoDente(regs), extr = regs[0]?.procedimento === "Extração";
-    const fm = formaDente(n % 10, a, b);
-    const mat = `matrix(${u[0].toFixed(4)},${u[1].toFixed(4)},${nn[0].toFixed(4)},${nn[1].toFixed(4)},${x.toFixed(1)},${y.toFixed(1)})`;
-    const lx = x + nn[0] * (b + 16), ly = y + nn[1] * (b + 16) + 4;
+    const rot = fi - sp.a0, d = sp.prof / 2 + 16;
     return `<g class="dente ${n === denteSel ? "sel" : ""} ${extr ? "extraido" : ""} ${est ? "e-" + est : ""}" data-dente="${n}" tabindex="0" role="button" aria-label="Dente ${n}">
-      <title>Dente ${n}${regs[0] ? " · " + esc(regs[0].procedimento) : ""}</title>
-      <g transform="${mat}">
-        <path class="d-base" d="${fm.contorno}"/>
-        <path class="d-tinta" d="${fm.contorno}" ${est ? `fill="url(#g-${est})"` : ""}/>
-        ${fm.detalhe ? `<path class="d-sulco" d="${fm.detalhe}"/>` : ""}
-        <path class="d-borda" d="${fm.contorno}"/>
-      </g>
-      <text class="d-num" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${n}</text></g>`;
+      <title>Dente ${n} · ${nomeDente(n)}${regs[0] ? " · " + esc(regs[0].procedimento) : ""}</title>
+      <g class="d-spr" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
+        <image href="assets/dentes/${n}.png?v=1" x="${-sp.w / 2}" y="${-sp.h / 2}" width="${sp.w}" height="${sp.h}" ${est ? `filter="url(#f-${est})"` : ""}/></g>
+      <text class="d-num" x="${(x + nn[0] * d).toFixed(1)}" y="${(y + nn[1] * d + 4).toFixed(1)}">${n}</text></g>`;
   }).join("");
-  const grad = (id, c0, c1, c2) => `<radialGradient id="g-${id}" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="${c0}"/><stop offset=".55" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient>`;
-  const bloom = (id, cor) => `<filter id="bloom-${id}" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b"/>
-      <feFlood flood-color="${cor}" flood-opacity=".95" result="f"/><feComposite in="f" in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const filtro = (id, [r, g, b], cor) => `<filter id="f-${id}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="matrix" values="${r * .3} ${r * .59} ${r * .11} 0 0  ${g * .3} ${g * .59} ${g * .11} 0 0  ${b * .3} ${b * .59} ${b * .11} 0 0  0 0 0 1 0" result="t"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="bl"/><feFlood flood-color="${cor}" flood-opacity=".85"/><feComposite in2="bl" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="t"/></feMerge></filter>`;
+  const xs = [...sup, ...inf].map((p) => p.x), minX = Math.min(...xs) - 60, maxX = Math.max(...xs) + 60;
+  const minY = -85, maxY = 415, cyM = (sup.at(-1).y + inf.at(-1).y) / 2;
+  $("#arcada").setAttribute("viewBox", `${minX.toFixed(0)} ${minY} ${(maxX - minX).toFixed(0)} ${maxY - minY}`);
   $("#arcada").innerHTML = `<defs>
-      <linearGradient id="g-dente" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8eabcf"/><stop offset="1" stop-color="#56769f"/></linearGradient>
-      ${grad("ok", "#d6ecff", "#60a5fa", "#2563eb")}${grad("tratado", "#fff7c2", "#facc15", "#ea8a07")}${grad("grave", "#ffd6cc", "#f05252", "#b91c1c")}
-      <filter id="glow-arc" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="7" result="b"/>
-        <feFlood flood-color="#5eead4" flood-opacity=".0" result="z"/><feFlood flood-color="#7dd3fc" flood-opacity=".75" result="f"/><feComposite in="f" in2="b" operator="in" result="g"/>
-        <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      ${bloom("ok", "#3b82f6")}${bloom("tratado", "#facc15")}${bloom("grave", "#ef4444")}${bloom("sel", "#fde047")}
-      <pattern id="grade-arc" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="rgba(96,165,250,.08)"/></pattern>
-      <radialGradient id="vinheta" cx="50%" cy="50%" r="65%"><stop offset="0" stop-color="#12345e" stop-opacity=".55"/><stop offset="1" stop-color="#03142a" stop-opacity="0"/></radialGradient>
+      ${filtro("ok", [0.6, 1.25, 2.5], "#3b82f6")}${filtro("tratado", [2.3, 1.9, 0.3], "#facc15")}${filtro("grave", [2.4, 0.6, 0.5], "#ef4444")}
+      <pattern id="grade-arc" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(96,165,250,.08)"/></pattern>
+      <radialGradient id="vinheta" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#14396a" stop-opacity=".6"/><stop offset="1" stop-color="#03142a" stop-opacity="0"/></radialGradient>
     </defs>
-    <rect x="0" y="0" width="900" height="490" fill="url(#vinheta)"/><rect x="0" y="0" width="900" height="490" fill="url(#grade-arc)"/>
-    <g class="arc arc-sup">${desenha(SUP, true)}</g><g class="arc arc-inf">${desenha(INF, false)}</g>
-    <text class="lado" x="450" y="232">SUPERIOR</text><text class="lado" x="450" y="262">INFERIOR</text>
-    <text class="lado lado-grande" x="20" y="247" style="text-anchor:start">D</text><text class="lado lado-grande" x="880" y="247" style="text-anchor:end">E</text>`;
+    <rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="url(#vinheta)"/><rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="url(#grade-arc)"/>
+    <g class="arc">${desenha(sup)}</g><g class="arc">${desenha(inf)}</g>
+    <text class="lado" x="0" y="${cyM - 12}">SUPERIOR</text><text class="lado" x="0" y="${cyM + 22}">INFERIOR</text>
+    <text class="lado lado-grande" x="${minX + 20}" y="${cyM + 6}" style="text-anchor:start">D</text><text class="lado lado-grande" x="${maxX - 20}" y="${cyM + 6}" style="text-anchor:end">E</text>`;
   const box = $("#info-dente");
   const todos = [...SUP, ...INF], estados = todos.map((n) => estadoDente(regsDe(n)));
   const conta = (e) => estados.filter((x) => x === e).length;
