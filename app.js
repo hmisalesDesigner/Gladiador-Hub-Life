@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO_SITE = "16"; // mesma versão de version.json e dos ?v= no index.html
+const VERSAO_SITE = "17"; // mesma versão de version.json e dos ?v= no index.html
 // Dados ficam só no Google Drive do usuário. O token vive apenas na memória da aba.
 const CFG = window.APP_CONFIG;
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -34,19 +34,33 @@ window.addEventListener("load", () => {
       callback: async (r) => {
         if (r.error) return status("Login cancelado");
         token = r.access_token;
-        $("#btn-login").hidden = true; $("#btn-logout").hidden = false;
-        try { await carregar(); } catch (e) { erro(e); }
+        // guarda só nesta aba (some ao fechar) para o Atualizar/recarregar não pedir login de novo
+        sessionStorage.setItem("sessaoGoogle", JSON.stringify({ t: token, exp: Date.now() + ((r.expires_in || 3600) - 60) * 1000 }));
+        entrar();
       },
     });
   };
   iniciar();
+  try {
+    const s = JSON.parse(sessionStorage.getItem("sessaoGoogle") || "null");
+    if (s && s.exp > Date.now()) { token = s.t; entrar(); } else sessionStorage.removeItem("sessaoGoogle");
+  } catch { sessionStorage.removeItem("sessaoGoogle"); }
 });
+async function entrar() {
+  $("#btn-login").hidden = true; $("#btn-logout").hidden = false;
+  try { await carregar(); }
+  catch (e) {
+    if (!token) { sessionStorage.removeItem("sessaoGoogle"); $("#btn-login").hidden = false; $("#btn-logout").hidden = true; status("Sessão expirada. Entre de novo."); return; }
+    erro(e);
+  }
+}
 $("#btn-login").onclick = $("#btn-login2").onclick = () => {
   if (CFG.CLIENT_ID.includes("COLE_AQUI")) return alert("Falta configurar o Client ID do Google em config.js (veja o README).");
   tokenClient?.requestAccessToken();
 };
 $("#btn-logout").onclick = () => {
   if (token) google.accounts.oauth2.revoke(token, () => {});
+  sessionStorage.removeItem("sessaoGoogle");
   token = null; dados = null; indice = null; pessoa = null; ids = { pasta: null, backups: null, arquivo: null, indice: null };
   $("#pessoas").hidden = true;
   $("#app").hidden = true; $("#bloqueado").hidden = false;
@@ -661,8 +675,9 @@ $("#info-musculo").addEventListener("click", (e) => {
 
 // ---------- Arcada dentária (numeração FDI), desenhada em SVG ----------
 let denteSel = null;
-const SUP = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
-const INF = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
+// Vista de espelho: o seu lado direito (D, dentes 1x e 4x) aparece à direita da tela.
+const SUP = [28, 27, 26, 25, 24, 23, 22, 21, 11, 12, 13, 14, 15, 16, 17, 18];
+const INF = [38, 37, 36, 35, 34, 33, 32, 31, 41, 42, 43, 44, 45, 46, 47, 48];
 const dentesDe = (b) => String(b.dentes || "").split(/[^0-9]+/).filter(Boolean).map(Number);
 const ESTADO_DENTE = { ok: "#3b82f6", tratado: "#facc15", grave: "#ef4444" };
 function estadoDente(regs) {
@@ -699,10 +714,10 @@ function renderArcada() {
   const desenha = (lay) => lay.map(({ n, x, y, fi, nn }) => {
     const sp = SPR[n]; if (!sp) return "";
     const regs = regsDe(n), est = estadoDente(regs), extr = regs[0]?.procedimento === "Extração";
-    const rot = fi - sp.a0, d = sp.prof / 2 + 16;
+    const rot = fi - (180 - sp.a0), d = sp.prof / 2 + 16; // recortes espelhados para a vista de espelho
     return `<g class="dente ${n === denteSel ? "sel" : ""} ${extr ? "extraido" : ""} ${est ? "e-" + est : ""}" data-dente="${n}" tabindex="0" role="button" aria-label="Dente ${n}">
       <title>Dente ${n} · ${nomeDente(n)}${regs[0] ? " · " + esc(regs[0].procedimento) : ""}</title>
-      <g class="d-spr" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
+      <g class="d-spr" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(-1,1)">
         <image href="assets/dentes/${n}.png?v=2" x="${-sp.w / 2}" y="${-sp.h / 2}" width="${sp.w}" height="${sp.h}" ${est ? `filter="url(#f-${est})"` : ""}/></g>
       <text class="d-num" x="${(x + nn[0] * d).toFixed(1)}" y="${(y + nn[1] * d + 4).toFixed(1)}">${n}</text></g>`;
   }).join("");
@@ -721,7 +736,7 @@ function renderArcada() {
     <rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="url(#vinheta)"/><rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" fill="url(#grade-arc)"/>
     <g class="arc">${desenha(sup)}</g><g class="arc">${desenha(inf)}</g>
     <text class="lado" x="0" y="${cyM - 12}">SUPERIOR</text><text class="lado" x="0" y="${cyM + 22}">INFERIOR</text>
-    <text class="lado lado-grande" x="${minX + 20}" y="${cyM + 6}" style="text-anchor:start">D</text><text class="lado lado-grande" x="${maxX - 20}" y="${cyM + 6}" style="text-anchor:end">E</text>`;
+    <text class="lado lado-grande" x="${minX + 20}" y="${cyM + 6}" style="text-anchor:start">E</text><text class="lado lado-grande" x="${maxX - 20}" y="${cyM + 6}" style="text-anchor:end">D</text>`;
   const box = $("#info-dente");
   const todos = [...SUP, ...INF], estados = todos.map((n) => estadoDente(regsDe(n)));
   const conta = (e) => estados.filter((x) => x === e).length;
@@ -731,7 +746,7 @@ function renderArcada() {
     box.innerHTML = `<span class="rot">Arcada</span><h3>Seus dentes</h3>
       <div class="tiles-m">${tile(conta("ok"), "ok", "var(--azul2)")}${tile(conta("tratado"), "tratados", "var(--amarelo)")}${tile(conta("grave"), "canal/extr.", "var(--vermelho)")}</div>
       <p>${tratados.length ? `Dentes com registro: <b>${tratados.join(", ")}</b>` : "Nenhum dente com registro ainda. Clique num dente para registrar."}</p>
-      <p class="nota">Numeração internacional (FDI): 1 e 2 = superior direito/esquerdo, 3 e 4 = inferior esquerdo/direito. D e E são o seu lado direito e esquerdo, como se você olhasse um dentista de frente.</p>`;
+      <p class="nota">Numeração internacional (FDI): 1 e 2 = superior direito/esquerdo, 3 e 4 = inferior esquerdo/direito. A arcada aparece como no espelho: o seu lado direito (D) fica à direita da tela.</p>`;
     return;
   }
   const regs = regsDe(denteSel);
