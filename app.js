@@ -658,45 +658,115 @@ $("#info-musculo").addEventListener("click", (e) => {
   $("#form-carga").grupo.value = reg.dataset.registrar; $("#form-carga").exercicio.focus();
 });
 
-// ---------- Arcada dentária (numeração FDI) ----------
+// ---------- Arcada dentária (numeração FDI), desenhada em SVG ----------
 let denteSel = null;
 const SUP = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const INF = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
-const tamDente = (n) => { const t = n % 10; return t >= 6 ? [22, 19] : t >= 4 ? [16, 15] : t === 3 ? [13, 15] : [12, 13]; };
+// largura (mesiodistal) e profundidade (vestíbulo-lingual) relativas, por posição 1..8
+const MED_SUP = { 1: [8.6, 7.0], 2: [6.6, 6.2], 3: [7.6, 8.0], 4: [7.0, 9.0], 5: [6.6, 9.0], 6: [10.2, 11.2], 7: [9.2, 11.0], 8: [8.6, 10.4] };
+const MED_INF = { 1: [5.4, 6.0], 2: [5.9, 6.2], 3: [6.9, 7.6], 4: [7.0, 7.8], 5: [7.1, 8.2], 6: [11.2, 10.4], 7: [10.4, 10.0], 8: [10.0, 9.6] };
 const dentesDe = (b) => String(b.dentes || "").split(/[^0-9]+/).filter(Boolean).map(Number);
-function corDente(regs) {
-  if (!regs.length) return "rgba(231,239,251,.85)";
+const ESTADO_DENTE = { ok: "#3b82f6", tratado: "#facc15", grave: "#ef4444" };
+function estadoDente(regs) {
+  if (!regs.length) return null;
   const p = regs[0].procedimento;
-  return p === "Canal" || p === "Extração" ? "#ef4444" : p === "Consulta/limpeza" ? "#3b82f6" : "#facc15";
+  return p === "Canal" || p === "Extração" ? "grave" : p === "Consulta/limpeza" ? "ok" : "tratado";
+}
+// Formato visto de cima, em coordenadas locais: x ao longo da arcada, y positivo = lado de fora (bochecha/lábio)
+function formaDente(pos, a, b) {
+  const f = (v) => +v.toFixed(2);
+  if (pos <= 2) return { // incisivo: borda reta
+    contorno: `M${f(-a)},${f(-b * .15)} C${f(-a * 1.02)},${f(b * .95)} ${f(a * 1.02)},${f(b * .95)} ${f(a)},${f(-b * .15)} C${f(a * .7)},${f(-b * 1.05)} ${f(-a * .7)},${f(-b * 1.05)} ${f(-a)},${f(-b * .15)}Z`,
+    detalhe: `M${f(-a * .8)},${f(b * .32)} Q0,${f(b * .48)} ${f(a * .8)},${f(b * .32)} M0,${f(-b * .35)} L0,${f(-b * .7)}` };
+  if (pos === 3) return { // canino: ponta
+    contorno: `M${f(-a)},0 C${f(-a)},${f(b * .75)} ${f(-a * .35)},${f(b * 1.02)} 0,${f(b * 1.08)} C${f(a * .35)},${f(b * 1.02)} ${f(a)},${f(b * .75)} ${f(a)},0 C${f(a * .85)},${f(-b * .95)} ${f(-a * .85)},${f(-b * .95)} ${f(-a)},0Z`,
+    detalhe: `M${f(-a * .82)},${f(b * .05)} L0,${f(b * .32)} L${f(a * .82)},${f(b * .05)} M0,${f(b * .32)} L0,${f(-b * .62)}`, cuspides: [[0, b * .32]] };
+  if (pos <= 5) return { // pré-molar: duas cúspides
+    contorno: `M${f(-a)},0 C${f(-a)},${f(b * .95)} ${f(a)},${f(b * .95)} ${f(a)},0 C${f(a)},${f(-b * .95)} ${f(-a)},${f(-b * .95)} ${f(-a)},0Z`,
+    detalhe: `M${f(-a * .62)},${f(b * .02)} Q0,${f(b * .16)} ${f(a * .62)},${f(b * .02)}`, cuspides: [[0, b * .5], [0, -b * .45]] };
+  return { // molar: cúspides e sulcos
+    contorno: `M${f(-a * .6)},${f(-b)} L${f(a * .55)},${f(-b * .98)} Q${f(a)},${f(-b * .95)} ${f(a)},${f(-b * .45)} L${f(a * 1.02)},${f(b * .45)} Q${f(a)},${f(b * 1.02)} ${f(a * .5)},${f(b)} L${f(-a * .55)},${f(b * 1.02)} Q${f(-a)},${f(b)} ${f(-a * 1.02)},${f(b * .45)} L${f(-a)},${f(-b * .45)} Q${f(-a)},${f(-b)} ${f(-a * .6)},${f(-b)}Z`,
+    detalhe: `M${f(-a * .7)},${f(b * .06)} Q${f(-a * .3)},${f(-b * .14)} 0,0 Q${f(a * .3)},${f(b * .14)} ${f(a * .7)},${f(-b * .06)} M${f(-a * .05)},${f(b * .02)} L${f(-a * .12)},${f(b * .82)} M${f(a * .05)},0 L${f(a * .14)},${f(-b * .8)}`,
+    cuspides: [[-a * .5, b * .5], [a * .45, b * .48], [-a * .45, -b * .5], [a * .5, -b * .48]] };
+}
+// Posiciona os 16 dentes numa curva em U largo e achatado
+function arcadaLayout(lista, sup) {
+  // curva em U: frente arredondada e laterais abrindo para trás (largura >> altura)
+  const A = 300, B = 175, cx = 400, y0 = sup ? 60 : 570;
+  const ponto = (s) => { const yy = B * (0.55 * s * s + 0.45 * s ** 4); return { x: cx + A * s, y: sup ? y0 + yy : y0 - yy }; };
+  const N = 600, ss = [], acc = [0];
+  for (let i = 0; i <= N; i++) ss.push(-1 + (2 * i) / N);
+  for (let i = 1; i <= N; i++) { const p = ponto(ss[i - 1]), q = ponto(ss[i]); acc.push(acc[i - 1] + Math.hypot(q.x - p.x, q.y - p.y)); }
+  const L = acc[N], MED = sup ? MED_SUP : MED_INF, gap = 0.5;
+  const ws = lista.map((n) => MED[n % 10][0]), total = ws.reduce((s, w) => s + w, 0) + gap * (lista.length - 1);
+  const k = L / total;
+  let s = 0;
+  return lista.map((n, i) => {
+    const alvo = (s + ws[i] / 2) * k; s += ws[i] + gap;
+    let j = acc.findIndex((v) => v >= alvo); if (j < 1) j = 1;
+    const t = ss[j - 1] + ((alvo - acc[j - 1]) / (acc[j] - acc[j - 1])) * (ss[j] - ss[j - 1]);
+    const p = ponto(t);
+    const dy = B * (1.1 * t + 1.8 * t ** 3), tx = A, ty = sup ? dy : -dy, m = Math.hypot(tx, ty);
+    const u = [tx / m, ty / m], nn = sup ? [u[1], -u[0]] : [-u[1], u[0]];
+    return { n, x: p.x, y: p.y, u, nn, a: (ws[i] * k) / 2 * 0.97, b: (MED[n % 10][1] * k) / 2 };
+  });
 }
 function renderArcada() {
   const regsDe = (n) => porData(dados.bucal).reverse().filter((b) => dentesDe(b).includes(n));
-  const desenha = (lista, cy, sup) => lista.map((n, i) => {
-    const ang = Math.PI * (sup ? 1.04 + (i / 15) * 0.92 : 0.96 - (i / 15) * 0.92);
-    const x = 150 + 118 * Math.cos(ang), y = cy + 92 * Math.sin(ang);
-    const [w, h] = tamDente(n), rot = (ang * 180) / Math.PI + 90;
-    const regs = regsDe(n), extr = regs[0]?.procedimento === "Extração";
-    return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
-      <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" class="dente-i ${n === denteSel ? "sel" : ""}" data-dente="${n}"
-        fill="${corDente(regs)}" ${extr ? 'fill-opacity=".25" stroke-dasharray="3 2"' : ""}><title>Dente ${n}</title></rect></g>`;
+  const desenha = (lista, sup) => arcadaLayout(lista, sup).map(({ n, x, y, u, nn, a, b }) => {
+    const regs = regsDe(n), est = estadoDente(regs), extr = regs[0]?.procedimento === "Extração";
+    const fm = formaDente(n % 10, a, b);
+    const mat = `matrix(${u[0].toFixed(4)},${u[1].toFixed(4)},${nn[0].toFixed(4)},${nn[1].toFixed(4)},${x.toFixed(1)},${y.toFixed(1)})`;
+    const lx = x + nn[0] * (b + 17), ly = y + nn[1] * (b + 17) + 4;
+    return `<g class="dente ${n === denteSel ? "sel" : ""} ${extr ? "extraido" : ""} ${est ? "e-" + est : ""}" data-dente="${n}" tabindex="0" role="button" aria-label="Dente ${n}">
+      <title>Dente ${n}${regs[0] ? " · " + esc(regs[0].procedimento) : ""}</title>
+      <g transform="${mat}">
+        <path class="d-base" d="${fm.contorno}"/>
+        <path class="d-tinta" d="${fm.contorno}" style="--c:${est ? ESTADO_DENTE[est] : "transparent"}"/>
+        <path class="d-sulco" d="${fm.detalhe}"/>
+        ${(fm.cuspides || []).map(([cxp, cyp]) => `<circle class="d-cusp" cx="${cxp.toFixed(1)}" cy="${cyp.toFixed(1)}" r="${(a * .16).toFixed(1)}"/>`).join("")}
+        <ellipse class="d-brilho" cx="${(-a * .25).toFixed(1)}" cy="${(b * .38).toFixed(1)}" rx="${(a * .42).toFixed(1)}" ry="${(b * .2).toFixed(1)}"/>
+        <path class="d-hit" d="${fm.contorno}"/>
+      </g>
+      <text class="d-num" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${n}</text></g>`;
   }).join("");
-  $("#arcada").innerHTML = `${desenha(SUP, 122, true)}${desenha(INF, 148, false)}
-    <text class="lado" x="150" y="112">SUPERIOR</text><text class="lado" x="150" y="166">INFERIOR</text>
-    <text class="lado" x="14" y="138" style="text-anchor:start">D</text><text class="lado" x="286" y="138" style="text-anchor:end">E</text>`;
+  $("#arcada").innerHTML = `<defs>
+      <radialGradient id="esmalte" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#f1f6fd"/><stop offset=".55" stop-color="#c3d3e8"/><stop offset="1" stop-color="#7f97b8"/></radialGradient>
+      <radialGradient id="brilho"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <filter id="glow-dente" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="4" result="b"/><feFlood flood-color="#38bdf8" flood-opacity=".55" result="f"/>
+        <feComposite in="f" in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="glow-forte" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur in="SourceAlpha" stdDeviation="7" result="b"/><feFlood flood-color="#facc15" flood-opacity=".9" result="f"/>
+        <feComposite in="f" in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <pattern id="grade-arc" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="rgba(96,165,250,.07)"/></pattern>
+    </defs>
+    <rect x="50" y="15" width="700" height="600" fill="url(#grade-arc)"/>
+    <g class="arc-sup">${desenha(SUP, true)}</g><g class="arc-inf">${desenha(INF, false)}</g>
+    <text class="lado" x="400" y="300">SUPERIOR</text><text class="lado" x="400" y="345">INFERIOR</text>
+    <text class="lado lado-grande" x="70" y="322" style="text-anchor:start">D</text><text class="lado lado-grande" x="730" y="322" style="text-anchor:end">E</text>`;
   const box = $("#info-dente");
+  const todos = [...SUP, ...INF], estados = todos.map((n) => estadoDente(regsDe(n)));
+  const conta = (e) => estados.filter((x) => x === e).length;
   if (!denteSel) {
     const tratados = [...new Set(dados.bucal.flatMap(dentesDe))].sort((a, b) => a - b);
+    const tile = (n, rot, cor) => `<div class="tile-m"><b style="color:${cor}">${n}</b><span>${rot}</span></div>`;
     box.innerHTML = `<span class="rot">Arcada</span><h3>Seus dentes</h3>
-      <p class="nota">Numeração internacional (FDI): 1 e 2 = superior direito/esquerdo, 3 e 4 = inferior esquerdo/direito. D e E são o seu lado direito e esquerdo.</p>
-      <p>${tratados.length ? `Dentes com registro: <b>${tratados.join(", ")}</b>` : "Nenhum dente com registro ainda. Toque num dente para registrar."}</p>`;
+      <div class="tiles-m">${tile(conta("ok"), "ok", "var(--azul2)")}${tile(conta("tratado"), "tratados", "var(--amarelo)")}${tile(conta("grave"), "canal/extr.", "var(--vermelho)")}</div>
+      <p>${tratados.length ? `Dentes com registro: <b>${tratados.join(", ")}</b>` : "Nenhum dente com registro ainda. Clique num dente para registrar."}</p>
+      <p class="nota">Numeração internacional (FDI): 1 e 2 = superior direito/esquerdo, 3 e 4 = inferior esquerdo/direito. D e E são o seu lado direito e esquerdo, como se você olhasse um dentista de frente.</p>`;
     return;
   }
   const regs = regsDe(denteSel);
-  box.innerHTML = `<span class="rot">Dente</span><h3>Dente ${denteSel}</h3>
+  box.innerHTML = `<span class="rot">Dente</span><h3>Dente ${denteSel} <span class="nota">${nomeDente(denteSel)}</span></h3>
     <ul>${regs.map((b) => `<li>${esc(b.procedimento)} <span>${b.data}${b.profissional ? " · " + esc(b.profissional) : ""}</span>${b.obs ? `<br><span>${esc(b.obs)}</span>` : ""}</li>`).join("") || "<li><span>Nenhum registro</span></li>"}</ul>
     <div style="display:flex;gap:8px"><button data-reg-dente="${denteSel}">Registrar neste dente</button><button class="sec" data-fecha-dente>Fechar</button></div>`;
 }
-$("#arcada").addEventListener("click", (e) => { const n = Number(e.target.dataset.dente); if (!n) return; denteSel = denteSel === n ? null : n; renderArcada(); });
+function nomeDente(n) {
+  const q = Math.floor(n / 10), p = n % 10;
+  const tipo = ["", "incisivo central", "incisivo lateral", "canino", "1º pré-molar", "2º pré-molar", "1º molar", "2º molar", "3º molar (siso)"][p];
+  return `${tipo} ${q <= 2 ? "superior" : "inferior"} ${q === 1 || q === 4 ? "direito" : "esquerdo"}`;
+}
+$("#arcada").addEventListener("click", (e) => { const g = e.target.closest("[data-dente]"); if (!g) return; const n = +g.dataset.dente; denteSel = denteSel === n ? null : n; renderArcada(); });
+$("#arcada").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.closest("[data-dente]")?.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 $("#info-dente").addEventListener("click", (e) => {
   if (e.target.dataset.fechaDente !== undefined) { denteSel = null; renderArcada(); return; }
   const n = e.target.dataset.regDente; if (!n) return;
